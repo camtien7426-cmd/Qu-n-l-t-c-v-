@@ -2,6 +2,7 @@ import express from 'express';
 import { prisma } from '../lib/prisma.js';
 import { memberUserSelect } from '../lib/user.js';
 import { requireProjectMember, requireLeader } from '../middleware/projectAuth.js';
+import { buildTaskListQuery, setPaginationHeaders } from '../utils/taskQuery.js';
 
 const router = express.Router();
 
@@ -9,18 +10,40 @@ const VALID_STATUS = ['TODO', 'IN_PROGRESS', 'DONE'];
 const VALID_PRIORITY = ['LOW', 'MEDIUM', 'HIGH'];
 
 // 4. API Lấy danh sách công việc của dự án
+// Query tùy chọn: q, status, priority, assigneeId, due, dueFrom, dueTo, sortBy, order, page, limit
+// (chi tiết trong docs/api.md và server/src/utils/taskQuery.js)
+// - Có page hoặc limit: trả { items, total, page, limit, totalPages }
+// - Không có cả hai: trả mảng công việc như cũ (tối đa 500 việc)
 router.get('/projects/:projectId/tasks', requireProjectMember, async (req, res, next) => {
   try {
-    const projectId = req.project.id;
-    const tasks = await prisma.task.findMany({
-      where: { projectId, parentId: null },
-      include: {
-        subtasks: true,
-        assignee: { select: memberUserSelect },
-      },
-      orderBy: { createdAt: 'desc' },
+    const { error, where, orderBy, skip, take, paged, pagination } = buildTaskListQuery(req.query);
+    if (error) return res.status(400).json({ error });
+
+    const finalWhere = { projectId: req.project.id, parentId: null, ...where };
+    const [tasks, total] = await Promise.all([
+      prisma.task.findMany({
+        where: finalWhere,
+        include: {
+          subtasks: true,
+          assignee: { select: memberUserSelect },
+        },
+        orderBy,
+        skip,
+        take,
+      }),
+      paged ? prisma.task.count({ where: finalWhere }) : Promise.resolve(0),
+    ]);
+
+    if (!paged) return res.json(tasks);
+
+    setPaginationHeaders(res, pagination, total);
+    res.json({
+      items: tasks,
+      total,
+      page: pagination.page,
+      limit: pagination.limit,
+      totalPages: Math.max(1, Math.ceil(total / pagination.limit)),
     });
-    res.json(tasks);
   } catch (error) {
     next(error);
   }

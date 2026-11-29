@@ -21,6 +21,7 @@ import LandingPage from "./pages/LandingPage.jsx";
 import DashboardPage from "./pages/DashboardPage.jsx";
 import ProjectStatsPage from "./pages/ProjectStatsPage.jsx";
 import PlaceholderPage from "./pages/PlaceholderPage.jsx";
+import TasksPage from "./features/tasks/TasksPage.jsx";
 
 // Khách xem trang giới thiệu.
 // Người đã đăng nhập xem Dashboard.
@@ -70,6 +71,11 @@ export default function App() {
                 <Route
                   path="/projects/:projectId"
                   element={<ProjectStatsPage />}
+                />
+
+                <Route
+                  path="/projects/:projectId/tasks"
+                  element={<TasksPage />}
                 />
 
                 <Route

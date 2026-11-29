@@ -141,6 +141,9 @@ export default function ProjectStatsPage() {
         <>
           <div>
             <h1 className="text-2xl font-bold text-gray-900">{data.project.name}</h1>
+            <Link to={`/projects/${projectId}/tasks`} className="mt-1 inline-block text-sm font-medium text-brand-600 hover:underline">
+              Xem công việc của dự án →
+            </Link>
             {data.project.deadline && <p className="mt-1 text-sm text-gray-500">Hạn dự án: {formatDate(data.project.deadline)}</p>}
           </div>
           <OverviewCards stats={data} />
