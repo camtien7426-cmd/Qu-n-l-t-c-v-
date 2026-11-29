@@ -6,7 +6,9 @@
 //   Sắp xếp  : sortBy, order
 //   Phân trang: page, limit
 //
-// Thông tin phân trang nằm ở header phản hồi (xem setPaginationHeaders).
+// Có page hoặc limit thì phân trang (route trả { items, total, ... } và gắn header, xem
+// setPaginationHeaders). Không có cả hai thì trả mảng như cũ, tối đa UNPAGED_CAP việc,
+// để các trang khác của nhóm đang đọc mảng không bị ảnh hưởng.
 
 const MAX_SEARCH_LENGTH = 200; // bằng độ dài tối đa của title
 
@@ -20,6 +22,7 @@ const DEFAULT_ORDER = "desc";
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
+const UNPAGED_CAP = 500; // không gửi page/limit: vẫn chỉ lấy tối đa chừng này việc
 
 const DUE_PRESETS = ["overdue", "today", "next7days", "none"];
 
@@ -57,6 +60,8 @@ function parseEnumList(raw, validValues) {
 function parseDate(raw, { endOfDay = false } = {}) {
   const date = new Date(raw);
   if (Number.isNaN(date.getTime())) return null;
+  // Ngày không có thật (2026-02-31) bị JavaScript tự đổi sang tháng sau: coi là không hợp lệ
+  if (DATE_ONLY_RE.test(raw) && date.toISOString().slice(0, 10) !== raw) return null;
   if (endOfDay && DATE_ONLY_RE.test(raw)) {
     return new Date(date.getTime() + DAY_MS - 1);
   }
@@ -69,7 +74,10 @@ function startOfTodayVN(now) {
   return new Date(Math.floor(vnNow / DAY_MS) * DAY_MS - VN_OFFSET_MS);
 }
 
-/** Điều kiện thời hạn theo lựa chọn nhanh ?due=... */
+/**
+ * Điều kiện thời hạn theo lựa chọn nhanh ?due=...
+ * Quá hạn / sắp đến hạn so với thời điểm hiện tại, cùng cách tính với stats.js để số liệu khớp nhau.
+ */
 function buildDuePreset(preset, now) {
   const todayStart = startOfTodayVN(now);
   const tomorrowStart = new Date(todayStart.getTime() + DAY_MS);
@@ -91,10 +99,11 @@ function buildDuePreset(preset, now) {
 
 /**
  * @param {object} query  req.query
+ * @param {Date} [now]    thời điểm hiện tại (chỉ để kiểm thử, mặc định là bây giờ)
  * @returns {{ error: string }
  *   | { where, orderBy, skip, take, pagination: { page, limit } }}
  */
-export function buildTaskListQuery(query) {
+export function buildTaskListQuery(query, now = new Date()) {
   const where = {};
   // Các điều kiện cùng nằm trên một trường (VD status) được gom lại để không ghi đè nhau
   const and = [];
@@ -152,7 +161,7 @@ export function buildTaskListQuery(query) {
     if (!DUE_PRESETS.includes(preset)) {
       return { error: "Bộ lọc thời hạn không hợp lệ!" };
     }
-    and.push(buildDuePreset(preset, new Date()));
+    and.push(buildDuePreset(preset, now));
   }
 
   const dueFromRaw = readString(query.dueFrom);
@@ -224,12 +233,16 @@ export function buildTaskListQuery(query) {
   const skip = (page - 1) * limit;
   if (!Number.isSafeInteger(skip)) return { error: "Số trang quá lớn!" };
 
-  return { where, orderBy, skip, take: limit, pagination: { page, limit } };
+  const paged = Boolean(pageRaw || limitRaw);
+  if (!paged) {
+    return { where, orderBy, skip: 0, take: UNPAGED_CAP, paged, pagination: { page: 1, limit: UNPAGED_CAP } };
+  }
+  return { where, orderBy, skip, take: limit, paged, pagination: { page, limit } };
 }
 
 /**
- * Gắn thông tin phân trang vào header phản hồi (body vẫn là mảng Task).
- * Frontend đọc: X-Total-Count, X-Page, X-Limit, X-Total-Pages.
+ * Gắn thông tin phân trang vào header phản hồi (cùng thông tin có trong body { items, total, ... }).
+ * Giao diện đọc từ body vì api.js chỉ trả phần JSON; header dành cho nơi khác cần dùng.
  */
 export function setPaginationHeaders(res, { page, limit }, total) {
   const totalPages = Math.max(1, Math.ceil(total / limit));
@@ -238,7 +251,6 @@ export function setPaginationHeaders(res, { page, limit }, total) {
     "X-Page": String(page),
     "X-Limit": String(limit),
     "X-Total-Pages": String(totalPages),
-  
     "Access-Control-Expose-Headers": "X-Total-Count, X-Page, X-Limit, X-Total-Pages",
   });
 }

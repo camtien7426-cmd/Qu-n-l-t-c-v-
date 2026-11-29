@@ -1,7 +1,6 @@
-
 const VIEW_OPTIONS = [
-  { value: 'list', label: 'Danh sách' },
-  { value: 'kanban', label: 'Kanban' },
+  { value: "list", label: "Danh sách" },
+  { value: "kanban", label: "Kanban" },
 ];
 
 /** Nút chuyển giữa dạng danh sách và dạng Kanban. */
@@ -22,11 +21,11 @@ export default function TaskViewToggle({ view, onChange }) {
             onClick={() => onChange(option.value)}
             className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200 ${
               isActive
-                ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200'
-                : 'text-slate-500 hover:bg-white/70 hover:text-slate-800'
+                ? "bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200"
+                : "text-slate-500 hover:bg-white/70 hover:text-slate-800"
             }`}
           >
-            {option.value === 'list' ? (
+            {option.value === "list" ? (
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width="17"

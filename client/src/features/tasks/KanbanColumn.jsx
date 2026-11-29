@@ -1,18 +1,17 @@
-
-import { useDroppable } from '@dnd-kit/core';
+import { useDroppable } from "@dnd-kit/core";
 
 const COLUMN_STYLES = {
   TODO: {
-    dot: 'bg-slate-400',
-    count: 'bg-slate-100 text-slate-600',
+    dot: "bg-slate-400",
+    count: "bg-slate-100 text-slate-600",
   },
   IN_PROGRESS: {
-    dot: 'bg-blue-500',
-    count: 'bg-blue-50 text-blue-700',
+    dot: "bg-blue-500",
+    count: "bg-blue-50 text-blue-700",
   },
   DONE: {
-    dot: 'bg-emerald-500',
-    count: 'bg-emerald-50 text-emerald-700',
+    dot: "bg-emerald-500",
+    count: "bg-emerald-50 text-emerald-700",
   },
 };
 
@@ -25,7 +24,7 @@ export default function KanbanColumn({
   const { isOver, setNodeRef } = useDroppable({
     id: status,
     data: {
-      type: 'column',
+      type: "column",
       status,
     },
   });
@@ -38,8 +37,8 @@ export default function KanbanColumn({
       aria-label={`${title}, ${tasks.length} công việc`}
       className={`min-h-64 min-w-0 rounded-2xl border p-3 transition-all duration-200 sm:p-4 ${
         isOver
-          ? 'border-indigo-400 bg-indigo-50/80 shadow-md shadow-indigo-100'
-          : 'border-slate-200 bg-slate-50/80'
+          ? "border-indigo-400 bg-indigo-50/80 shadow-md shadow-indigo-100"
+          : "border-slate-200 bg-slate-50/80"
       }`}
     >
       {/* Tiêu đề cột */}

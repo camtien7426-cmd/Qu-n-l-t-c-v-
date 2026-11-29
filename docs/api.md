@@ -1,6 +1,7 @@
 # Đặc tả định dạng JSON API - TaskFlow
 
 ## 1. Quy ước chung
+> **Trạng thái triển khai:** Tài liệu bao gồm cả API đã triển khai và đặc tả API dự kiến của nhóm. Các chức năng quản lý dự án nâng cao, giao việc, thời hạn công việc, công việc con, bình luận và thông báo cần tiếp tục hoàn thiện theo phân công. API tạo dự án và tạo công việc hiện trả HTTP 200; mã HTTP 201 là đặc tả mục tiêu.
 - **Base URL:** `http://localhost:5000/api`
 - **Xác thực (Authentication):** Các API yêu cầu đăng nhập gửi kèm header:
   ```http
@@ -54,6 +55,51 @@
   }
 }
 ```
+
+---
+
+## 2b. Xác thực và hồ sơ (`/api/auth`)
+Mật khẩu được băm bằng `bcryptjs` (cost 10). Token JWT sống 1 ngày (`JWT_EXPIRES_IN`), trình duyệt lưu ở `localStorage` và gửi qua header `Authorization: Bearer <token>`.
+
+| Phương thức | Đường dẫn | Cần đăng nhập | Mô tả |
+|---|---|---|---|
+| POST | `/api/auth/register` | Không | Đăng ký, trả `201` kèm `{ token, user }` |
+| POST | `/api/auth/login` | Không | Đăng nhập, trả `{ token, user }` |
+| POST | `/api/auth/logout` | Không | Trả `{ "message": "Đã đăng xuất!" }`; trình duyệt tự xóa token |
+| GET | `/api/auth/me` | Có | Trả `{ user }` của người đang đăng nhập |
+| PATCH | `/api/auth/me` | Có | Sửa họ tên, gửi `{ "name": "..." }`, trả `{ message, user }` |
+| POST | `/api/auth/change-password` | Có | Đổi mật khẩu, gửi `{ currentPassword, newPassword }` |
+| POST | `/api/auth/avatar` | Có | Tải ảnh đại diện (`multipart/form-data`, trường `avatar`) |
+| DELETE | `/api/auth/avatar` | Có | Xóa ảnh đại diện, trả `{ message, user }` |
+| POST | `/api/auth/forgot-password` | Không | Tạo liên kết đặt lại mật khẩu, gửi `{ "email": "..." }` |
+| POST | `/api/auth/reset-password` | Không | Đặt mật khẩu mới, gửi `{ "token": "...", "password": "..." }` |
+
+Dữ liệu đăng ký / đăng nhập:
+
+```json
+{ "name": "Nguyễn Thị Cẩm Tiên", "email": "tien@example.com", "password": "matkhau123" }
+```
+
+- `name`: 2 đến 100 ký tự. `email`: đúng định dạng, không phân biệt hoa thường. `password`: 6 đến 72 ký tự.
+- Đăng nhập sai email hoặc mật khẩu đều trả cùng một thông báo `401`; sai quá 10 lần trong 15 phút trả `429`.
+
+**Ảnh đại diện:** chỉ nhận JPG, PNG, WebP (kiểm tra nội dung thật của file), tối đa 2 MB. File lưu ở `server/uploads`, `avatarUrl` có dạng `/uploads/avatar-<userId>-<thời gian>.png`. Tải ảnh mới thì ảnh cũ bị xóa. Chưa có ảnh (`avatarUrl = null`) thì giao diện hiện chữ cái đầu của tên.
+
+**Đặt lại mật khẩu:**
+- `forgot-password` luôn trả cùng một thông báo dù email có tồn tại hay không.
+- Token ngẫu nhiên 32 byte, database chỉ lưu bản băm SHA-256 (`resetTokenHash`), hạn 15 phút (`resetTokenExpires`), dùng một lần.
+- Ở môi trường dev (`NODE_ENV=development`) liên kết được in ra console của server và trả thêm trường `devResetLink`:
+
+```json
+{
+  "message": "Nếu email đã đăng ký, liên kết đặt lại mật khẩu đã được tạo. Liên kết có hiệu lực trong 15 phút.",
+  "devResetLink": "http://localhost:5173/reset-password?token=..."
+}
+```
+
+- Lỗi: `400` dữ liệu sai hoặc token hết hạn / đã dùng, `401` sai thông tin đăng nhập hoặc chưa đăng nhập, `409` email đã đăng ký, `429` thử quá nhiều lần.
+
+**Bảo vệ API:** middleware `requireAuth` chặn mọi đường dẫn `/api/projects`, `/api/tasks`, `/api/comments`, `/api/notifications`, `/api/stats`. Chưa gửi token trả `401`; token sai hoặc hết hạn trả `401` kèm `"Phiên đăng nhập không hợp lệ hoặc đã hết hạn!"`. Sau middleware, `req.user` chứa `{ id, name, email, avatarUrl, createdAt, updatedAt }`.
 
 ---
 
@@ -316,11 +362,11 @@
 
 ### Danh sách API công việc
 
-Tạm thời gửi header `X-User-Id: <id>` thay cho `Authorization` cho đến khi có đăng nhập thật.
+Tất cả API công việc yêu cầu xác thực JWT qua header `Authorization: Bearer <token>`. Không hỗ trợ xác thực bằng ID người dùng do client cung cấp.
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |
 |---|---|---|---|
-| GET | `/api/projects/:projectId/tasks` | Thành viên dự án | Danh sách công việc chính (kèm `subtasks`, `subtaskProgress`). Hỗ trợ tìm kiếm, lọc, sắp xếp, phân trang, xem mục "Query của danh sách công việc" bên dưới. Mặc định mới nhất trước, 50 việc mỗi trang |
+| GET | `/api/projects/:projectId/tasks` | Thành viên dự án | Danh sách công việc chính (kèm `subtasks`, `subtaskProgress`). Hỗ trợ tìm kiếm, lọc, sắp xếp, phân trang, xem mục "Query của danh sách công việc" bên dưới. Mặc định mới nhất trước |
 | POST | `/api/tasks` | `LEADER` | Tạo công việc, trả `201` kèm Task |
 | GET | `/api/tasks/:id` | Thành viên dự án | Chi tiết một công việc |
 | PATCH | `/api/tasks/:id` | `LEADER`: mọi trường; `MEMBER`: chỉ `status` của việc được giao cho mình | Sửa công việc, trả Task |
@@ -342,16 +388,11 @@ Tất cả query đều tùy chọn và kết hợp được với nhau. Sai gi�
 | `sortBy` | `createdAt` (mặc định) \| `dueDate` \| `priority` | Trường sắp xếp |
 | `order` | `desc` (mặc định) \| `asc` | Chiều sắp xếp. Với `dueDate`, việc không có thời hạn luôn xếp cuối; với `priority`, `desc` ra `HIGH` trước |
 | `page` | số nguyên dương, mặc định `1` | Trang cần lấy |
-| `limit` | số nguyên dương, mặc định `50`, tối đa `100` | Số công việc mỗi trang |
+| `limit` | số nguyên dương, mặc định `50`, tối đa `100` | Số công việc mỗi trang. Gửi `page` mà không gửi `limit` thì dùng mặc định |
 
-**Phân trang:** Body phản hồi vẫn là **mảng Task** (không đổi định dạng). Thông tin phân trang nằm ở header:
-
-| Header | Ý nghĩa |
-|---|---|
-| `X-Total-Count` | Tổng số công việc chính khớp bộ lọc (không tính trang) |
-| `X-Page` | Trang hiện tại |
-| `X-Limit` | Số công việc mỗi trang |
-| `X-Total-Pages` | Tổng số trang (tối thiểu 1) |
+**Phân trang và kiểu trả về:**
+- **Có `page` hoặc `limit`:** body là `{ "items": [Task, ...], "total": 42, "page": 1, "limit": 20, "totalPages": 3 }`. `total` là số công việc chính khớp bộ lọc (không tính trang). Cùng thông tin này cũng nằm ở các header `X-Total-Count`, `X-Page`, `X-Limit`, `X-Total-Pages`.
+- **Không có cả hai:** body là mảng `[Task, ...]` như trước, tối đa 500 công việc, nên các trang khác đang đọc mảng không bị ảnh hưởng.
 
 Ví dụ: `GET /api/projects/1/tasks?status=TODO,IN_PROGRESS&priority=HIGH&sortBy=dueDate&order=asc&page=1&limit=20`
 
@@ -416,7 +457,7 @@ Dữ liệu gửi lên khi tạo hoặc sửa (khi sửa chỉ cần gửi trư�
 ## 6. Middleware phân quyền dự án dùng chung
 *File khai báo:* `server/src/middleware/projectAuth.js`
 
-Gồm 2 hàm kiểm tra quyền theo từng dự án (`requireProjectMember` và `requireLeader`). **Lưu ý:** Luôn đặt sau middleware xác thực đăng nhập (`requireAuth`) để có sẵn `req.user`. Trong lúc chưa có `requireAuth`, middleware tạm đọc header `X-User-Id`.
+Gồm 2 hàm kiểm tra quyền theo từng dự án (`requireProjectMember` và `requireLeader`). **Lưu ý:** Luôn đặt sau middleware xác thực đăng nhập (`requireAuth`) để có sẵn `req.user`. Middleware xác định người dùng từ `req.user.id` sau khi JWT đã được xác thực.
 
 ### Cách hoạt động
 **`requireProjectMember`**: Kiểm tra người dùng hiện tại có nằm trong bảng `ProjectMember` của dự án hay không (`LEADER` hoặc `MEMBER`). Hàm tự động tìm `projectId` theo thứ tự ưu tiên sau (mã trên URL luôn thắng `req.body`):
@@ -436,11 +477,90 @@ import { requireProjectMember, requireLeader } from "../middleware/projectAuth.j
 
 // 1. Thao tác dành cho mọi thành viên dự án (LEADER & MEMBER)
 router.get("/projects/:projectId/tasks", requireAuth, requireProjectMember, ...);
-router.post("/tasks", requireAuth, requireProjectMember, ...);
+
 router.patch("/tasks/:id", requireAuth, requireProjectMember, ...);
 router.post("/tasks/:taskId/comments", requireAuth, requireProjectMember, ...);
 
 // 2. Thao tác chỉ dành cho Trưởng nhóm (LEADER)
 router.put("/projects/:id", requireAuth, requireProjectMember, requireLeader, ...);
 router.delete("/projects/:id", requireAuth, requireProjectMember, requireLeader, ...);
+router.post("/tasks", requireAuth, requireLeader, ...);
+```
+
+
+---
+
+## Thống kê (`/api/stats`) — Người 2
+
+*Tất cả API yêu cầu đăng nhập. Quy ước: chỉ tính **công việc chính** (không tính công việc con); "quá hạn" = có hạn đã qua và chưa hoàn thành.*
+
+### Bảng điều khiển (`GET /api/stats/dashboard`)
+Tổng hợp trong các dự án mà người dùng tham gia.
+```json
+{ "total": 14, "todo": 4, "inProgress": 5, "done": 5, "overdue": 2 }
+```
+
+### Dự án gần đây (`GET /api/stats/recent-projects`)
+Tối đa 5 dự án mới cập nhật gần nhất.
+```json
+[
+  {
+    "id": 1,
+    "name": "Ứng dụng quản lý tác vụ TaskFlow",
+    "description": null,
+    "deadline": "2026-12-15T23:59:59.000Z",
+    "updatedAt": "2026-11-25T08:00:00.000Z",
+    "role": "LEADER",
+    "taskCount": 10,
+    "doneCount": 4,
+    "overdueCount": 2,
+    "completionPercent": 40
+  }
+]
+```
+
+### Việc sắp đến hạn (`GET /api/stats/upcoming-tasks`)
+Việc chưa hoàn thành có hạn trong 48 giờ tới, sắp xếp theo hạn tăng dần (tối đa 20).
+```json
+[
+  {
+    "id": 7,
+    "title": "Nộp báo cáo tuần 3",
+    "status": "IN_PROGRESS",
+    "priority": "HIGH",
+    "dueDate": "2026-11-26T09:00:00.000Z",
+    "project": { "id": 1, "name": "Ứng dụng quản lý tác vụ TaskFlow" },
+    "assignee": { "id": 2, "name": "Trần Văn B" }
+  }
+]
+```
+
+### Thống kê một dự án (`GET /api/stats/projects/:projectId`)
+- Quyền: thành viên dự án (`403` nếu không phải thành viên, `404` nếu không có dự án).
+```json
+{
+  "project": { "id": 1, "name": "Ứng dụng quản lý tác vụ TaskFlow", "deadline": null },
+  "myRole": "LEADER",
+  "total": 10,
+  "byStatus": { "TODO": 3, "IN_PROGRESS": 3, "DONE": 4 },
+  "completionPercent": 40,
+  "overdue": 2
+}
+```
+
+### Tiến độ từng thành viên (`GET /api/stats/projects/:projectId/members`)
+- Quyền: **chỉ trưởng nhóm** (`403` với thành viên thường). Tính theo công việc chính được giao cho từng người.
+```json
+[
+  {
+    "user": { "id": 1, "name": "Nguyễn Thị Anh Thư", "email": "anhthu@example.com", "avatarUrl": null },
+    "role": "LEADER",
+    "total": 4,
+    "todo": 1,
+    "inProgress": 1,
+    "done": 2,
+    "overdue": 1,
+    "completionPercent": 50
+  }
+]
 ```

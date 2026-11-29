@@ -1,44 +1,33 @@
-
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
   PointerSensor,
   useSensor,
   useSensors,
-} from '@dnd-kit/core';
+} from "@dnd-kit/core";
 
-import KanbanCard from './KanbanCard.jsx';
-import KanbanColumn from './KanbanColumn.jsx';
+import KanbanCard from "./KanbanCard.jsx";
+import KanbanColumn from "./KanbanColumn.jsx";
+import { canChangeStatus } from "./taskUtils.js";
 
 const COLUMNS = [
   {
-    status: 'TODO',
-    title: 'Chưa thực hiện',
+    status: "TODO",
+    title: "Chưa thực hiện",
   },
   {
-    status: 'IN_PROGRESS',
-    title: 'Đang thực hiện',
+    status: "IN_PROGRESS",
+    title: "Đang thực hiện",
   },
   {
-    status: 'DONE',
-    title: 'Hoàn thành',
+    status: "DONE",
+    title: "Hoàn thành",
   },
 ];
 
 function sameId(first, second) {
   return String(first) === String(second);
-}
-
-function getTaskPermission(task, currentUser, role) {
-  if (role === 'LEADER') return true;
-
-  return (
-    role === 'MEMBER' &&
-    currentUser?.id != null &&
-    task.assigneeId != null &&
-    sameId(task.assigneeId, currentUser.id)
-  );
 }
 
 export default function KanbanBoard({
@@ -51,7 +40,7 @@ export default function KanbanBoard({
   const [boardTasks, setBoardTasks] = useState(tasks);
   const [updatingIds, setUpdatingIds] = useState(() => new Set());
   const [activeTask, setActiveTask] = useState(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
   const tasksRef = useRef(tasks);
   const updatingIdsRef = useRef(new Set());
@@ -84,8 +73,8 @@ export default function KanbanBoard({
 
     if (updatingIdsRef.current.has(String(taskId))) return;
 
-    if (!getTaskPermission(currentTask, currentUser, role)) {
-      setError('Bạn không có quyền đổi trạng thái công việc này.');
+    if (!canChangeStatus(currentTask, currentUser, role)) {
+      setError("Bạn không có quyền đổi trạng thái công việc này.");
       return;
     }
 
@@ -100,13 +89,13 @@ export default function KanbanBoard({
     updatingIdsRef.current.add(String(taskId));
     setUpdatingIds(new Set(updatingIdsRef.current));
 
-    setError('');
+    setError("");
     saveTasks(nextTasks);
 
     try {
-      if (typeof changeTaskStatus !== 'function') {
+      if (typeof changeTaskStatus !== "function") {
         throw new Error(
-          'Chưa cấu hình hàm cập nhật trạng thái công việc.',
+          "Chưa cấu hình hàm cập nhật trạng thái công việc.",
         );
       }
 
@@ -122,7 +111,7 @@ export default function KanbanBoard({
 
       setError(
         requestError?.message ||
-          'Không thể cập nhật trạng thái công việc.',
+          "Không thể cập nhật trạng thái công việc.",
       );
     } finally {
       updatingIdsRef.current.delete(String(taskId));
@@ -154,7 +143,7 @@ export default function KanbanBoard({
     const overData = over.data.current;
 
     const targetStatus =
-      overData?.type === 'column'
+      overData?.type === "column"
         ? overData.status
         : overData?.task?.status;
 
@@ -167,74 +156,8 @@ export default function KanbanBoard({
     setActiveTask(null);
   }
 
-  // Tính tiến độ hoàn thành
-  const totalTasks = boardTasks.length;
-
-  const completedTasks = boardTasks.filter(
-    (task) => task.status === 'DONE',
-  ).length;
-
-  const progress =
-    totalTasks > 0
-      ? Math.round((completedTasks / totalTasks) * 100)
-      : 0;
-
   return (
     <div className="space-y-5">
-      {/* Tổng quan tiến độ */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="text-base font-bold text-slate-800">
-              Bảng công việc
-            </h2>
-
-            <p className="mt-1 text-sm text-slate-500">
-              Theo dõi tiến độ công việc theo từng trạng thái.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="text-right">
-              <p className="text-xs text-slate-500">
-                Tiến độ hoàn thành
-              </p>
-
-              <p className="text-xl font-bold text-emerald-600">
-                {progress}%
-              </p>
-            </div>
-
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="21"
-                height="21"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="m5 12 4 4L19 6" />
-              </svg>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
-          <div
-            className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-
-        <p className="mt-2 text-xs text-slate-500">
-          Đã hoàn thành {completedTasks}/{totalTasks} công việc
-        </p>
-      </section>
-
       {/* Thông báo lỗi */}
       {error && (
         <div
@@ -248,7 +171,7 @@ export default function KanbanBoard({
 
           <button
             type="button"
-            onClick={() => setError('')}
+            onClick={() => setError("")}
             aria-label="Đóng thông báo lỗi"
             className="rounded-md px-2 font-semibold hover:bg-rose-100"
           >
@@ -313,8 +236,8 @@ export default function KanbanBoard({
               </p>
 
               <p className="mt-2 text-xs text-slate-500">
-                Người thực hiện:{' '}
-                {activeTask.assignee?.name || 'Chưa giao'}
+                Người thực hiện:{" "}
+                {activeTask.assignee?.name || "Chưa giao"}
               </p>
             </div>
           ) : null}

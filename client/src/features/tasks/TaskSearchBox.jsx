@@ -1,4 +1,3 @@
-
 export default function TaskSearchBox({ value, onChange }) {
   return (
     <div className="relative w-full">
@@ -34,7 +33,7 @@ export default function TaskSearchBox({ value, onChange }) {
       {value && (
         <button
           type="button"
-          onClick={() => onChange('')}
+          onClick={() => onChange("")}
           aria-label="Xóa từ khóa tìm kiếm"
           className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
         >

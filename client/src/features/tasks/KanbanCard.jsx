@@ -1,46 +1,23 @@
-
-import { useDraggable } from '@dnd-kit/core';
+import { useDraggable } from "@dnd-kit/core";
+import { canChangeStatus, formatDate, isOverdue } from "./taskUtils.js";
 
 const STATUS_OPTIONS = [
-  { value: 'TODO', label: 'Chưa thực hiện' },
-  { value: 'IN_PROGRESS', label: 'Đang thực hiện' },
-  { value: 'DONE', label: 'Hoàn thành' },
+  { value: "TODO", label: "Chưa thực hiện" },
+  { value: "IN_PROGRESS", label: "Đang thực hiện" },
+  { value: "DONE", label: "Hoàn thành" },
 ];
 
 const PRIORITY_LABELS = {
-  HIGH: 'Cao',
-  MEDIUM: 'Trung bình',
-  LOW: 'Thấp',
+  HIGH: "Cao",
+  MEDIUM: "Trung bình",
+  LOW: "Thấp",
 };
 
 const PRIORITY_STYLES = {
-  HIGH: 'bg-rose-50 text-rose-600 ring-rose-100',
-  MEDIUM: 'bg-amber-50 text-amber-600 ring-amber-100',
-  LOW: 'bg-emerald-50 text-emerald-600 ring-emerald-100',
+  HIGH: "bg-rose-50 text-rose-600 ring-rose-100",
+  MEDIUM: "bg-amber-50 text-amber-600 ring-amber-100",
+  LOW: "bg-emerald-50 text-emerald-600 ring-emerald-100",
 };
-
-function formatDate(value) {
-  if (!value) return 'Chưa đặt';
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return 'Chưa đặt';
-
-  return date.toLocaleDateString('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-  });
-}
-
-function canUpdateTask(task, currentUser, role) {
-  if (role === 'LEADER') return true;
-
-  return (
-    role === 'MEMBER' &&
-    currentUser?.id != null &&
-    task.assigneeId != null &&
-    String(task.assigneeId) === String(currentUser.id)
-  );
-}
 
 export default function KanbanCard({
   task,
@@ -49,7 +26,7 @@ export default function KanbanCard({
   onStatusChange,
   isUpdating = false,
 }) {
-  const hasPermission = canUpdateTask(task, currentUser, role);
+  const hasPermission = canChangeStatus(task, currentUser, role);
   const dragDisabled = !hasPermission || isUpdating;
 
   const {
@@ -64,22 +41,14 @@ export default function KanbanCard({
     disabled: dragDisabled,
   });
 
-  const dueTime = task.dueDate
-    ? new Date(task.dueDate).getTime()
-    : null;
-
-  const overdue =
-    dueTime != null &&
-    !Number.isNaN(dueTime) &&
-    task.status !== 'DONE' &&
-    dueTime < Date.now();
+  const overdue = isOverdue(task);
 
   const progress = task.subtaskProgress;
 
   const permissionMessage =
-    role === 'MEMBER'
-      ? 'Bạn chỉ có thể đổi trạng thái công việc được giao cho mình.'
-      : 'Bạn không có quyền đổi trạng thái công việc này.';
+    role === "MEMBER"
+      ? "Bạn chỉ có thể đổi trạng thái công việc được giao cho mình."
+      : "Bạn không có quyền đổi trạng thái công việc này.";
 
   const style = {
     transform: transform
@@ -89,7 +58,7 @@ export default function KanbanCard({
   };
 
   const priorityStyle =
-    PRIORITY_STYLES[task.priority] || 'bg-slate-100 text-slate-600 ring-slate-200';
+    PRIORITY_STYLES[task.priority] || "bg-slate-100 text-slate-600 ring-slate-200";
 
   return (
     <article
@@ -97,8 +66,8 @@ export default function KanbanCard({
       style={style}
       className={`group rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-all duration-200 ${
         isDragging
-          ? 'shadow-lg'
-          : 'hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md'
+          ? "shadow-lg"
+          : "hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md"
       }`}
     >
       {/* Tiêu đề và nút kéo thả */}
@@ -115,19 +84,19 @@ export default function KanbanCard({
           title={
             dragDisabled
               ? isUpdating
-                ? 'Đang cập nhật trạng thái'
+                ? "Đang cập nhật trạng thái"
                 : permissionMessage
-              : 'Kéo thẻ sang cột khác'
+              : "Kéo thẻ sang cột khác"
           }
           aria-label={
             dragDisabled
               ? permissionMessage
               : `Kéo công việc ${task.title}`
           }
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-lg transition-colors ${
+          className={`flex h-8 w-8 shrink-0 touch-none items-center justify-center rounded-lg text-lg transition-colors ${
             dragDisabled
-              ? 'cursor-not-allowed text-slate-300'
-              : 'cursor-grab text-slate-400 hover:bg-slate-100 hover:text-slate-700 active:cursor-grabbing'
+              ? "cursor-not-allowed text-slate-300"
+              : "cursor-grab text-slate-400 hover:bg-slate-100 hover:text-slate-700 active:cursor-grabbing"
           }`}
         >
           ⠿
@@ -140,7 +109,7 @@ export default function KanbanCard({
           className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold ring-1 ${priorityStyle}`}
         >
           <span>●</span>
-          {PRIORITY_LABELS[task.priority] || task.priority || 'Chưa rõ'}
+          {PRIORITY_LABELS[task.priority] || task.priority || "Chưa rõ"}
         </span>
 
         {overdue && (
@@ -162,14 +131,14 @@ export default function KanbanCard({
           strokeWidth="1.8"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className={overdue ? 'text-rose-500' : 'text-slate-400'}
+          className={overdue ? "text-rose-500" : "text-slate-400"}
         >
           <rect x="3" y="4" width="18" height="18" rx="2" />
           <path d="M16 2v4M8 2v4M3 10h18" />
         </svg>
 
-        <span className={overdue ? 'font-medium text-rose-600' : 'text-slate-500'}>
-          Hạn: {formatDate(task.dueDate)}
+        <span className={overdue ? "font-medium text-rose-600" : "text-slate-500"}>
+          Hạn: {formatDate(task.dueDate, "Chưa đặt")}
         </span>
       </div>
 
@@ -178,12 +147,12 @@ export default function KanbanCard({
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-bold text-indigo-600">
           {task.assignee?.name
             ? task.assignee.name.charAt(0).toUpperCase()
-            : '?'}
+            : "?"}
         </div>
 
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-medium text-slate-700">
-            {task.assignee?.name || 'Chưa giao'}
+            {task.assignee?.name || "Chưa giao"}
           </p>
           <p className="text-[11px] text-slate-400">
             Người thực hiện
@@ -235,8 +204,8 @@ export default function KanbanCard({
           }
           className={`w-full rounded-lg border px-3 py-2 text-xs font-medium outline-none transition-colors ${
             !hasPermission || isUpdating
-              ? 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400'
-              : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100'
+              ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400"
+              : "border-slate-200 bg-white text-slate-700 hover:border-indigo-300 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
           }`}
         >
           {STATUS_OPTIONS.map((option) => (
