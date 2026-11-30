@@ -1,7 +1,6 @@
 # Đặc tả định dạng JSON API - TaskFlow
 
-## 1. Quy ước chung
-> **Trạng thái triển khai:** Tài liệu bao gồm cả API đã triển khai và đặc tả API dự kiến của nhóm. Các chức năng quản lý dự án nâng cao, giao việc, thời hạn công việc, công việc con, bình luận và thông báo cần tiếp tục hoàn thiện theo phân công. API tạo dự án và tạo công việc hiện trả HTTP 200; mã HTTP 201 là đặc tả mục tiêu.
+> **Trạng thái triển khai:** Đã triển khai xác thực, quản lý hồ sơ, thống kê, quản lý dự án, quản lý thành viên, quản lý công việc, công việc con, Kanban, tìm kiếm, lọc, sắp xếp và phân trang. API tạo dự án, công việc và công việc con trả HTTP 201. Đã triển khai chức năng bình luận và thông báo.
 - **Base URL:** `http://localhost:5000/api`
 - **Xác thực (Authentication):** Các API yêu cầu đăng nhập gửi kèm header:
   ```http
@@ -414,65 +413,192 @@ Tất cả lỗi API sử dụng cấu trúc:
 
 
 
-## 4. Công việc (`Task`)
-- Trạng thái (`status`): `"TODO"` | `"IN_PROGRESS"` | `"DONE"`
-- Độ ưu tiên (`priority`): `"LOW"` | `"MEDIUM"` | `"HIGH"`
-- Phân cấp (`parentId`): `null` là công việc chính; khác `null` là công việc con (tối đa 1 cấp).
+## 4. Công việc (`Task`) — Người 4 và Người 5
 
-### Đối tượng Task (kèm người được giao & công việc con)
+### 4.1. Quy định chung
+
+- Tất cả API yêu cầu xác thực JWT qua header `Authorization: Bearer <token>`.
+- Chỉ thành viên dự án được truy cập công việc trong dự án.
+- LEADER được tạo, sửa, giao việc và xóa công việc.
+- MEMBER chỉ được thay đổi trạng thái công việc được giao cho chính mình.
+- Trạng thái (`status`): `TODO`, `IN_PROGRESS`, `DONE`.
+- Mức ưu tiên (`priority`): `LOW`, `MEDIUM`, `HIGH`.
+- `parentId = null`: công việc chính.
+- `parentId != null`: công việc con.
+- Công việc con chỉ được tạo tối đa một cấp.
+- Không trả về thông tin mật khẩu hoặc token đặt lại mật khẩu.
+
+### 4.2. Danh sách API
+
+| Phương thức | Đường dẫn | Quyền | HTTP thành công | Response |
+|---|---|---|---|---|
+| GET | `/api/projects/:projectId/tasks` | Thành viên dự án | 200 | Mảng Task hoặc dữ liệu phân trang |
+| POST | `/api/tasks` | LEADER | 201 | `{ message, task }` |
+| GET | `/api/tasks/:id` | Thành viên dự án | 200 | Task |
+| PATCH | `/api/tasks/:id` | LEADER hoặc MEMBER có quyền | 200 | `{ message, task }` |
+| DELETE | `/api/tasks/:id` | LEADER | 200 | `{ message }` |
+| POST | `/api/tasks/:id/subtasks` | LEADER | 201 | `{ message, task }` |
+
+### 4.3. Đối tượng Task
+
 ```json
 {
   "id": 10,
-  "title": "Xây dựng API quản lý dự án",
-  "description": "Hoàn thiện CRUD dự án và phân quyền LEADER/MEMBER",
+  "title": "Thiết kế trang đăng nhập",
+  "description": "Hoàn thiện giao diện đăng nhập",
   "status": "IN_PROGRESS",
   "priority": "HIGH",
-  "dueDate": "2026-11-28T17:00:00.000Z",
+  "dueDate": "2026-12-15T16:59:59.999Z",
   "projectId": 1,
-  "assigneeId": 1,
+  "assigneeId": 2,
   "parentId": null,
   "createdAt": "2026-11-22T16:00:00.000Z",
   "updatedAt": "2026-11-22T16:05:00.000Z",
   "assignee": {
-    "id": 1,
-    "name": "Nguyễn Thị Anh Thư",
-    "email": "anhthu@example.com",
+    "id": 2,
+    "name": "Trần Văn B",
+    "email": "vanb@example.com",
     "avatarUrl": null
   },
-  "subtasks": [
-    {
-      "id": 11,
-      "title": "Viết API thêm thành viên vào dự án",
-      "description": null,
-      "status": "TODO",
-      "priority": "MEDIUM",
-      "dueDate": "2026-11-26T17:00:00.000Z",
-      "projectId": 1,
-      "assigneeId": 2,
-      "parentId": 10,
-      "createdAt": "2026-11-22T16:10:00.000Z",
-      "updatedAt": "2026-11-22T16:10:00.000Z",
-      "assignee": { "id": 2, "name": "Trần Văn B", "email": "vanb@example.com", "avatarUrl": null }
-    }
-  ],
-  "subtaskProgress": { "done": 0, "total": 1 }
+  "subtasks": [],
+  "subtaskProgress": {
+    "done": 0,
+    "total": 0
+  }
 }
 ```
 
-### Danh sách API công việc
+- `assignee`: thông tin cơ bản của người được giao hoặc null.
+- `subtasks`: danh sách công việc con, sắp xếp theo thời gian tạo tăng dần, sử dụng ID làm khóa sắp xếp phụ.
+- `subtaskProgress.done`: số công việc con đã hoàn thành.
+- `subtaskProgress.total`: tổng số công việc con.
+- Đối tượng công việc con không có `subtasks` và `subtaskProgress`.
 
-Tất cả API công việc yêu cầu xác thực JWT qua header `Authorization: Bearer <token>`. Không hỗ trợ xác thực bằng ID người dùng do client cung cấp.
+### 4.4. Danh sách, tìm kiếm và lọc công việc
 
-| Phương thức | Đường dẫn | Quyền | Mô tả |
-|---|---|---|---|
-| GET | `/api/projects/:projectId/tasks` | Thành viên dự án | Danh sách công việc chính (kèm `subtasks`, `subtaskProgress`), mới nhất trước |
-| POST | `/api/tasks` | `LEADER` | Tạo công việc, trả `201` kèm Task |
-| GET | `/api/tasks/:id` | Thành viên dự án | Chi tiết một công việc |
-| PATCH | `/api/tasks/:id` | `LEADER`: mọi trường; `MEMBER`: chỉ `status` của việc được giao cho mình | Sửa công việc, trả Task |
-| DELETE | `/api/tasks/:id` | `LEADER` | Xóa kèm công việc con và bình luận, trả `{ "message": "Đã xóa công việc." }` |
-| POST | `/api/tasks/:id/subtasks` | `LEADER` | Tạo công việc con (chỉ 1 cấp), trả `201` kèm Task con (không có `subtasks`) |
+`GET /api/projects/:projectId/tasks`
 
-Dữ liệu gửi lên khi tạo hoặc sửa (khi sửa chỉ cần gửi trường muốn đổi):
+Quyền: thành viên dự án.
+
+Chỉ trả về công việc chính thuộc dự án hiện tại. Công việc con được đính kèm trong đối tượng công việc chính.
+
+Các query parameter đều không bắt buộc:
+
+| Tham số | Giá trị | Mô tả |
+|---|---|---|
+| `q` | Chuỗi tối đa 200 ký tự | Tìm theo tiêu đề, không phân biệt hoa thường |
+| `status` | TODO, IN_PROGRESS, DONE | Lọc một hoặc nhiều trạng thái |
+| `priority` | LOW, MEDIUM, HIGH | Lọc một hoặc nhiều mức ưu tiên |
+| `assigneeId` | ID nguyên dương hoặc unassigned | Lọc theo người được giao |
+| `due` | overdue, today, next7days, none | Lọc nhanh theo thời hạn |
+| `dueFrom` | YYYY-MM-DD hoặc ISO 8601 | Thời hạn từ ngày chỉ định |
+| `dueTo` | YYYY-MM-DD hoặc ISO 8601 | Thời hạn đến ngày chỉ định |
+| `sortBy` | createdAt, dueDate, priority | Trường sắp xếp |
+| `order` | asc, desc | Thứ tự tăng hoặc giảm dần |
+| `page` | Số nguyên dương | Trang hiện tại, mặc định 1 |
+| `limit` | Số nguyên từ 1 đến 100 | Số công việc mỗi trang, mặc định 50 |
+
+Quy tắc kết hợp:
+
+- Nhiều trạng thái hoặc mức ưu tiên được phân cách bằng dấu phẩy.
+- Các giá trị trong cùng bộ lọc status hoặc priority được kết hợp theo OR.
+- Các nhóm bộ lọc khác nhau được kết hợp theo AND.
+- Tìm kiếm và lọc chỉ áp dụng cho công việc chính.
+- `assigneeId=unassigned` lọc công việc chưa được giao.
+
+Ví dụ:
+
+```http
+GET /api/projects/1/tasks?q=login&status=TODO,IN_PROGRESS&priority=HIGH
+```
+
+### 4.5. Bộ lọc thời hạn
+
+| Giá trị due | Điều kiện |
+|---|---|
+| overdue | Thời hạn đã qua và trạng thái khác DONE |
+| today | Thời hạn thuộc ngày hiện tại theo giờ Việt Nam |
+| next7days | Thời hạn từ hiện tại đến trước thời điểm hiện tại cộng 7 ngày |
+| none | Công việc không có thời hạn |
+
+- Bộ lọc today và next7days không tự loại bỏ công việc DONE.
+- `dueFrom` dạng ngày được tính từ 00:00:00.000 theo UTC+7.
+- `dueTo` dạng ngày được tính đến 23:59:59.999 theo UTC+7.
+- Khoảng thời hạn bao gồm cả hai đầu mút.
+- ISO 8601 phải có thông tin múi giờ rõ ràng.
+- Ngày không tồn tại hoặc khoảng thời hạn bị đảo ngược trả HTTP 400.
+
+Ví dụ:
+
+```http
+GET /api/projects/1/tasks?dueFrom=2026-12-01&dueTo=2026-12-07
+```
+
+### 4.6. Sắp xếp
+
+- Mặc định: `sortBy=createdAt&order=desc`.
+- `createdAt`: sắp xếp theo thời gian tạo.
+- `dueDate`: sắp xếp theo thời hạn; công việc không có thời hạn luôn nằm cuối.
+- `priority`: thứ tự tăng dần LOW, MEDIUM, HIGH.
+- ID được sử dụng làm khóa sắp xếp phụ theo cùng chiều để ổn định thứ tự.
+
+Ví dụ:
+
+```http
+GET /api/projects/1/tasks?sortBy=priority&order=desc
+```
+
+### 4.7. Phân trang
+
+Nếu không gửi cả `page` và `limit`, API trả về mảng Task như trước để tương thích với các chức năng cũ.
+
+Nếu gửi ít nhất một trong hai tham số, API sử dụng phân trang.
+
+- Page mặc định: 1.
+- Limit mặc định: 50.
+- Limit tối đa: 100.
+- Offset `(page - 1) * limit` không được vượt quá 100000.
+- `total` là tổng số công việc chính thỏa mãn bộ lọc.
+- `totalPages` tối thiểu bằng 1.
+- Trang vượt quá số trang hiện có trả về danh sách items rỗng nếu tham số vẫn hợp lệ.
+
+Ví dụ:
+
+```http
+GET /api/projects/1/tasks?page=2&limit=20
+```
+
+Response HTTP 200 (ví dụ trang vượt quá số trang hiện có):
+
+```json
+{
+  "items": [],
+  "total": 8,
+  "page": 2,
+  "limit": 20,
+  "totalPages": 1
+}
+```
+
+Response header tương ứng:
+
+```http
+X-Total-Count: 8
+X-Page: 2
+X-Limit: 20
+X-Total-Pages: 1
+Access-Control-Expose-Headers: X-Total-Count, X-Page, X-Limit, X-Total-Pages
+```
+
+Frontend đọc thông tin phân trang từ JSON body.
+
+### 4.8. Tạo công việc
+
+`POST /api/tasks`
+
+Quyền: LEADER.
+
+Request:
 
 ```json
 {
@@ -480,24 +606,169 @@ Dữ liệu gửi lên khi tạo hoặc sửa (khi sửa chỉ cần gửi trư�
   "title": "Thiết kế trang đăng nhập",
   "description": null,
   "assigneeId": 2,
-  "dueDate": "2026-11-28",
+  "dueDate": "2026-12-15",
   "priority": "HIGH",
   "status": "TODO"
 }
 ```
 
-- `title`: bắt buộc khi tạo, tối đa 200 ký tự.
-- `assigneeId`: phải là thành viên của dự án, hoặc `null` nếu chưa giao.
-- `dueDate`: `"YYYY-MM-DD"` hoặc ISO 8601, `null` nếu không đặt.
-- Công việc cha có thêm `"subtaskProgress": { "done": 1, "total": 3 }`; mỗi công việc con trong `subtasks` có thêm `assignee`.
-- Lỗi: `400` dữ liệu sai, `401` chưa đăng nhập, `403` không đủ quyền, `404` không tìm thấy.
+Quy tắc kiểm tra:
+
+- `projectId`: số nguyên dương, bắt buộc.
+- `title`: chuỗi không rỗng, tối đa 200 ký tự sau khi loại bỏ khoảng trắng hai đầu.
+- `description`: chuỗi hoặc null.
+- `assigneeId`: ID dạng số của thành viên dự án hoặc null.
+- `status`: mặc định TODO.
+- `priority`: mặc định MEDIUM.
+- `dueDate`: YYYY-MM-DD, ISO 8601 có múi giờ, null hoặc chuỗi rỗng.
+- Ngày dạng YYYY-MM-DD được lưu tại 23:59:59.999 theo giờ Việt Nam.
+- Không cho phép client tự thiết lập parentId hoặc các trường ngoài danh sách cho phép.
+
+Response HTTP 201: gồm `message` và `task`.
+
+Thông báo thành công: `Thêm công việc thành công!`
+
+Nếu công việc được giao cho thành viên, hệ thống tạo thông báo TASK_ASSIGNED trong cùng transaction.
+
+### 4.9. Chi tiết công việc
+
+`GET /api/tasks/:id`
+
+Quyền: thành viên dự án.
+
+- Hỗ trợ cả công việc chính và công việc con.
+- Response HTTP 200: đối tượng Task.
+- Trả HTTP 403 nếu người dùng không thuộc dự án.
+- Trả HTTP 404 nếu công việc không tồn tại.
+
+### 4.10. Cập nhật công việc
+
+`PATCH /api/tasks/:id`
+
+LEADER được cập nhật sáu trường:
+
+- title
+- description
+- status
+- priority
+- dueDate
+- assigneeId
+
+Chỉ cần gửi các trường muốn thay đổi. Không cho phép thay đổi projectId, parentId hoặc ID công việc.
+
+MEMBER chỉ được gửi trường status của công việc được giao cho mình.
+
+Ví dụ:
+
+```json
+{
+  "status": "DONE"
+}
+```
+
+Response HTTP 200: gồm `message` và `task`.
+
+Thông báo thành công: `Cập nhật công việc thành công!`
+
+Khi người được giao thực sự thay đổi sang một thành viên khác, hệ thống tạo thông báo TASK_ASSIGNED. Không tạo thông báo trùng nếu người được giao không thay đổi hoặc được bỏ giao.
+
+### 4.11. Xóa công việc
+
+`DELETE /api/tasks/:id`
+
+Quyền: LEADER.
+
+- Xóa công việc chính hoặc công việc con.
+- Xóa dữ liệu phụ thuộc theo quan hệ cascade, bao gồm công việc con, bình luận và thông báo liên quan.
+- Giao diện yêu cầu xác nhận trước khi xóa.
+
+Response HTTP 200:
+
+```json
+{
+  "message": "Đã xóa công việc."
+}
+```
+
+### 4.12. Tạo công việc con
+
+`POST /api/tasks/:id/subtasks`
+
+Quyền: LEADER.
+
+Request:
+
+```json
+{
+  "title": "Thiết kế biểu mẫu đăng nhập",
+  "description": null,
+  "assigneeId": 2,
+  "status": "TODO",
+  "priority": "MEDIUM",
+  "dueDate": "2026-12-10"
+}
+```
+
+- Quy tắc kiểm tra tương tự tạo công việc chính.
+- Không gửi projectId hoặc parentId trong body.
+- Dự án và công việc cha được xác định từ URL.
+- Không cho phép tạo công việc con của một công việc con.
+
+Response HTTP 201: gồm `message` và `task`.
+
+Thông báo thành công: `Tạo công việc con thành công!`
+
+### 4.13. Kanban
+
+Frontend sử dụng API danh sách công việc kết hợp tìm kiếm, lọc và sắp xếp để hiển thị ba cột:
+
+- TODO: Chưa thực hiện.
+- IN_PROGRESS: Đang thực hiện.
+- DONE: Hoàn thành.
+
+Kéo thả hoặc chọn trạng thái sử dụng:
+
+```http
+PATCH /api/tasks/:id
+```
+
+```json
+{
+  "status": "IN_PROGRESS"
+}
+```
+
+- LEADER được đổi trạng thái mọi công việc trong dự án.
+- MEMBER chỉ được đổi trạng thái công việc được giao cho mình.
+- Frontend cập nhật trạng thái tạm thời và hoàn tác nếu API thất bại.
+- Chế độ danh sách sử dụng 20 công việc mỗi trang.
+- Kanban tải tối đa 100 công việc theo bộ lọc hiện tại và hiển thị cảnh báo nếu còn kết quả chưa được tải.
+
+### 4.14. Mã lỗi
+
+| HTTP | Ý nghĩa |
+|---|---|
+| 400 | Dữ liệu, ID, bộ lọc hoặc phân trang không hợp lệ |
+| 401 | Chưa đăng nhập hoặc JWT không hợp lệ |
+| 403 | Không phải thành viên dự án hoặc không đủ quyền |
+| 404 | Không tìm thấy dự án hoặc công việc |
+| 409 | Xung đột khi cập nhật dữ liệu đồng thời |
+| 500 | Lỗi xử lý phía máy chủ |
+
+Cấu trúc lỗi:
+
+```json
+{
+  "error": "Thông báo lỗi bằng tiếng Việt"
+}
+```
 
 ---
 
-## 5. Thông báo (`Notification`)
+## 5. Bình luận và thông báo — Người 6
 - Loại thông báo (`type`):`"TASK_ASSIGNED"` | `"NEW_COMMENT"` | `"DUE_SOON"` | `"OVERDUE"`
 
-### Danh sách thông báo của người dùng (`GET /api/notifications`)
+### 5.1. Ví dụ đối tượng thông báo (`GET /api/notifications`)
 ```json
 [
   {
@@ -522,6 +793,56 @@ Dữ liệu gửi lên khi tạo hoặc sửa (khi sửa chỉ cần gửi trư�
   }
 ]
 ```
+### 5.2. API bình luận
+
+| Phương thức | Đường dẫn | Quyền | Mô tả |
+|---|---|---|---|
+| GET | `/api/tasks/:taskId/comments` | Thành viên dự án | Danh sách bình luận theo thời gian tăng dần |
+| POST | `/api/tasks/:taskId/comments` | Thành viên dự án | Tạo bình luận, trả 201 kèm comment |
+| PATCH | `/api/comments/:id` | Tác giả và là thành viên dự án | Chỉnh sửa bình luận |
+| DELETE | `/api/comments/:id` | Tác giả và là thành viên dự án | Xóa bình luận |
+
+**Quy định:**
+
+- Nội dung bình luận không được để trống và tối đa 2000 ký tự sau khi loại bỏ khoảng trắng ở hai đầu.
+- Hỗ trợ bình luận trên công việc chính và công việc con.
+- Hiển thị thông tin người gửi, thời gian gửi và thời gian chỉnh sửa.
+- LEADER không được sửa hoặc xóa bình luận của người khác.
+- Bình luận mới tạo thông báo cho trưởng nhóm, người được giao và những thành viên đã tham gia bình luận, ngoại trừ chính người gửi.
+
+### 5.3. API thông báo
+
+| Phương thức | Đường dẫn | Quyền | Mô tả |
+|---|---|---|---|
+| GET | `/api/notifications` | Người dùng đã đăng nhập | Danh sách thông báo của bản thân, mới nhất trước |
+| GET | `/api/notifications/unread-count` | Người dùng đã đăng nhập | Trả số thông báo chưa đọc |
+| PATCH | `/api/notifications/:id/read` | Chủ sở hữu thông báo | Đánh dấu một thông báo đã đọc |
+| PATCH | `/api/notifications/read-all` | Người dùng đã đăng nhập | Đánh dấu tất cả thông báo có thể truy cập là đã đọc |
+
+**Bộ lọc:**
+
+- `?unread=true`: Chỉ lấy thông báo chưa đọc.
+- `?unread=false`: Lấy tất cả thông báo.
+
+**Các loại thông báo:**
+
+| Loại | Ý nghĩa |
+|---|---|
+| `TASK_ASSIGNED` | Được giao công việc |
+| `NEW_COMMENT` | Có bình luận mới |
+| `DUE_SOON` | Công việc sẽ đến hạn trong vòng 48 giờ |
+| `OVERDUE` | Công việc đã quá hạn |
+
+**Cơ chế hoạt động:**
+
+- Backend kiểm tra thời hạn mỗi 60 giây.
+- Frontend cập nhật thông báo bằng polling mỗi 30 giây.
+- Không tạo thông báo thời hạn cho công việc đã hoàn thành hoặc chưa có người được giao.
+- Mỗi người nhận chỉ nhận một thông báo thời hạn cho mỗi loại trên cùng công việc.
+- Trạng thái đã đọc được lưu trong cơ sở dữ liệu.
+- Người dùng không được truy cập thông báo của người khác hoặc thông báo thuộc dự án mà mình không còn là thành viên.
+- Tất cả API yêu cầu JWT Bearer hợp lệ.
+
 
 ---
 
