@@ -6,6 +6,7 @@ import { Avatar, Empty, ErrorBox, Loading, ProgressBar } from "../components/Com
 import Button from "../components/Button.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import ProjectMembers from "../components/ProjectMembers.jsx";
+import ProjectTasks from "../components/ProjectTasks.jsx";
 import { TextField } from "../components/Field.jsx";
 import { api, showToast } from "../api.js";
 import { PROJECTS_CHANGED_EVENT } from "../components/AppLayout.jsx";
@@ -396,6 +397,19 @@ function ProjectStatsContent({ projectId }) {
               project={project}
               onChanged={async () => {
                 await Promise.all([reloadProject(), reload()]);
+
+                setMembersVersion((version) => version + 1);
+              }}
+            />
+          )}
+
+          {!editing && (
+            <ProjectTasks
+              project={project}
+              onChanged={async () => {
+                window.dispatchEvent(new Event(PROJECTS_CHANGED_EVENT));
+
+                await reload();
 
                 setMembersVersion((version) => version + 1);
               }}
