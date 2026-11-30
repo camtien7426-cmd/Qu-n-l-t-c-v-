@@ -2,16 +2,11 @@ import { useState } from "react";
 import { api, showToast } from "../api.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useApi } from "../useApi.js";
-import {
-  Avatar,
-  Loading,
-  ErrorBox,
-  Empty,
-  ProgressBar,
-} from "./Common.jsx";
+import { Avatar, Loading, ErrorBox, Empty, ProgressBar } from "./Common.jsx";
 import Button from "./Button.jsx";
 import ConfirmDialog from "./ConfirmDialog.jsx";
 import TaskForm from "./TaskForm.jsx";
+import TaskComments from "./TaskComments.jsx";
 import {
   TASK_STATUSES,
   STATUS_LABEL,
@@ -24,21 +19,10 @@ import {
   isTaskOverdue,
 } from "../utils/taskUtils.js";
 
-export default function TaskDetailPanel({
-  taskId,
-  project,
-  onClose,
-  onChanged,
-  onOpenTask,
-}) {
+export default function TaskDetailPanel({ taskId, project, onClose, onChanged, onOpenTask }) {
   const { user } = useAuth();
 
-  const {
-    data: task,
-    loading,
-    error,
-    reload,
-  } = useApi(`/tasks/${taskId}`);
+  const { data: task, loading, error, reload } = useApi(`/tasks/${taskId}`);
 
   const [mode, setMode] = useState("view");
   const [busy, setBusy] = useState(false);
@@ -47,32 +31,18 @@ export default function TaskDetailPanel({
   const isLeader = project.role === "LEADER";
 
   const refresh = async () => {
-    await Promise.all([
-      reload(),
-      onChanged(),
-    ]);
+    await Promise.all([reload(), onChanged()]);
   };
 
   const handleStatus = async (status) => {
-    if (
-      busy ||
-      !task ||
-      !canUpdateTask(task, project, user)
-    ) return;
+    if (busy || !task || !canUpdateTask(task, project, user)) return;
 
     setBusy(true);
 
     try {
-      const result = await api.patch(
-        `/tasks/${task.id}`,
-        { status },
-        { toast: false }
-      );
+      const result = await api.patch(`/tasks/${task.id}`, { status }, { toast: false });
 
-      showToast(
-        result.message || "Cập nhật trạng thái thành công!",
-        "success"
-      );
+      showToast(result.message || "Cập nhật trạng thái thành công!", "success");
 
       await refresh();
     } catch (err) {
@@ -85,11 +55,7 @@ export default function TaskDetailPanel({
   const handleEdit = async (payload) => {
     if (!isLeader) return;
 
-    const result = await api.patch(
-      `/tasks/${task.id}`,
-      payload,
-      { toast: false }
-    );
+    const result = await api.patch(`/tasks/${task.id}`, payload, { toast: false });
 
     showToast(result.message, "success");
 
@@ -100,11 +66,7 @@ export default function TaskDetailPanel({
   const handleCreateSubtask = async (payload) => {
     if (!isLeader || task.parentId !== null) return;
 
-    const result = await api.post(
-      `/tasks/${task.id}/subtasks`,
-      payload,
-      { toast: false }
-    );
+    const result = await api.post(`/tasks/${task.id}/subtasks`, payload, { toast: false });
 
     showToast(result.message, "success");
 
@@ -118,10 +80,7 @@ export default function TaskDetailPanel({
     setBusy(true);
 
     try {
-      const result = await api.delete(
-        `/tasks/${task.id}`,
-        { toast: false }
-      );
+      const result = await api.delete(`/tasks/${task.id}`, { toast: false });
 
       showToast(result.message, "success");
 
@@ -141,9 +100,7 @@ export default function TaskDetailPanel({
     }
   };
 
-  const progress = task
-    ? getSubtaskProgress(task)
-    : null;
+  const progress = task ? getSubtaskProgress(task) : null;
 
   return (
     <>
@@ -153,13 +110,9 @@ export default function TaskDetailPanel({
       >
         <header className="flex items-center justify-between border-b p-4">
           <div>
-            <p className="text-xs text-gray-500">
-              Công việc #{taskId}
-            </p>
+            <p className="text-xs text-gray-500">Công việc #{taskId}</p>
 
-            <h2 className="text-lg font-bold">
-              Chi tiết công việc
-            </h2>
+            <h2 className="text-lg font-bold">Chi tiết công việc</h2>
           </div>
 
           <button
@@ -175,12 +128,7 @@ export default function TaskDetailPanel({
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
           {loading && <Loading />}
 
-          {error && (
-            <ErrorBox
-              message={error}
-              onRetry={reload}
-            />
-          )}
+          {error && <ErrorBox message={error} onRetry={reload} />}
 
           {!loading && !error && task && (
             <>
@@ -188,17 +136,13 @@ export default function TaskDetailPanel({
                 <button
                   type="button"
                   className="text-sm font-medium text-brand-600 hover:underline"
-                  onClick={() =>
-                    onOpenTask(task.parentId)
-                  }
+                  onClick={() => onOpenTask(task.parentId)}
                 >
                   ← Quay lại công việc chính
                 </button>
               )}
 
-              <h3 className="break-words text-2xl font-bold text-gray-900">
-                {task.title}
-              </h3>
+              <h3 className="break-words text-2xl font-bold text-gray-900">{task.title}</h3>
 
               {mode === "edit" && isLeader ? (
                 <TaskForm
@@ -225,9 +169,7 @@ export default function TaskDetailPanel({
                   </div>
 
                   <section>
-                    <h4 className="mb-2 font-semibold">
-                      Mô tả
-                    </h4>
+                    <h4 className="mb-2 font-semibold">Mô tả</h4>
 
                     <p className="whitespace-pre-wrap break-words text-sm text-gray-600">
                       {task.description || "Chưa có mô tả."}
@@ -236,9 +178,7 @@ export default function TaskDetailPanel({
 
                   <section className="space-y-4 rounded-xl border bg-gray-50 p-4">
                     <div>
-                      <p className="mb-2 text-sm font-medium text-gray-500">
-                        Người được giao
-                      </p>
+                      <p className="mb-2 text-sm font-medium text-gray-500">Người được giao</p>
 
                       {task.assignee ? (
                         <div className="flex items-center gap-2">
@@ -248,27 +188,19 @@ export default function TaskDetailPanel({
                             size={32}
                           />
 
-                          <span className="text-sm font-semibold">
-                            {task.assignee.name}
-                          </span>
+                          <span className="text-sm font-semibold">{task.assignee.name}</span>
                         </div>
                       ) : (
-                        <p className="text-sm">
-                          Chưa giao cho ai
-                        </p>
+                        <p className="text-sm">Chưa giao cho ai</p>
                       )}
                     </div>
 
                     <div>
-                      <p className="text-sm text-gray-500">
-                        Thời hạn
-                      </p>
+                      <p className="text-sm text-gray-500">Thời hạn</p>
 
                       <p
                         className={`mt-1 font-semibold ${
-                          isTaskOverdue(task)
-                            ? "text-red-600"
-                            : "text-gray-900"
+                          isTaskOverdue(task) ? "text-red-600" : "text-gray-900"
                         }`}
                       >
                         {formatTaskDeadline(task.dueDate)}
@@ -286,19 +218,11 @@ export default function TaskDetailPanel({
                         <select
                           className="input"
                           value={task.status}
-                          disabled={
-                            busy ||
-                            !canUpdateTask(task, project, user)
-                          }
-                          onChange={(e) =>
-                            handleStatus(e.target.value)
-                          }
+                          disabled={busy || !canUpdateTask(task, project, user)}
+                          onChange={(e) => handleStatus(e.target.value)}
                         >
                           {TASK_STATUSES.map((status) => (
-                            <option
-                              key={status}
-                              value={status}
-                            >
+                            <option key={status} value={status}>
                               {STATUS_LABEL[status]}
                             </option>
                           ))}
@@ -315,18 +239,11 @@ export default function TaskDetailPanel({
 
                   {isLeader && mode === "view" && (
                     <div className="flex flex-wrap gap-2">
-                      <Button
-                        disabled={busy}
-                        onClick={() => setMode("edit")}
-                      >
+                      <Button disabled={busy} onClick={() => setMode("edit")}>
                         Chỉnh sửa
                       </Button>
 
-                      <Button
-                        variant="danger"
-                        disabled={busy}
-                        onClick={() => setDeleteOpen(true)}
-                      >
+                      <Button variant="danger" disabled={busy} onClick={() => setDeleteOpen(true)}>
                         Xóa công việc
                       </Button>
                     </div>
@@ -335,17 +252,13 @@ export default function TaskDetailPanel({
                   {task.parentId === null && (
                     <section className="space-y-4 border-t pt-5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="font-bold">
-                          Công việc con
-                        </h4>
+                        <h4 className="font-bold">Công việc con</h4>
 
                         {isLeader && mode === "view" && (
                           <Button
                             variant="secondary"
                             disabled={busy}
-                            onClick={() =>
-                              setMode("subtask")
-                            }
+                            onClick={() => setMode("subtask")}
                           >
                             + Thêm công việc con
                           </Button>
@@ -361,9 +274,7 @@ export default function TaskDetailPanel({
                           <span>{progress.percent}%</span>
                         </div>
 
-                        <ProgressBar
-                          percent={progress.percent}
-                        />
+                        <ProgressBar percent={progress.percent} />
                       </div>
 
                       {mode === "subtask" && isLeader && (
@@ -384,19 +295,14 @@ export default function TaskDetailPanel({
                               key={child.id}
                               type="button"
                               disabled={busy}
-                              onClick={() =>
-                                onOpenTask(child.id)
-                              }
+                              onClick={() => onOpenTask(child.id)}
                               className="flex w-full flex-wrap items-center justify-between gap-3 p-3 text-left hover:bg-gray-50"
                             >
                               <div className="min-w-0 flex-1">
-                                <p className="break-words text-sm font-semibold">
-                                  {child.title}
-                                </p>
+                                <p className="break-words text-sm font-semibold">{child.title}</p>
 
                                 <p className="mt-1 text-xs text-gray-500">
-                                  {child.assignee?.name ||
-                                    "Chưa giao cho ai"}
+                                  {child.assignee?.name || "Chưa giao cho ai"}
                                 </p>
                               </div>
 
@@ -409,12 +315,11 @@ export default function TaskDetailPanel({
                           ))}
                         </div>
                       ) : (
-                        <Empty>
-                          Chưa có công việc con.
-                        </Empty>
+                        <Empty>Chưa có công việc con.</Empty>
                       )}
                     </section>
                   )}
+                  {mode === "view" && <TaskComments key={task.id} taskId={task.id} />}
                 </>
               )}
             </>

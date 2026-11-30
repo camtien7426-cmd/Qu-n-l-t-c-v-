@@ -1,4 +1,3 @@
-
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
 import { GuestRoute, ProtectedRoute } from "./components/RouteGuards.jsx";
@@ -20,7 +19,8 @@ import HomePage from "./pages/HomePage.jsx";
 import LandingPage from "./pages/LandingPage.jsx";
 import DashboardPage from "./pages/DashboardPage.jsx";
 import ProjectStatsPage from "./pages/ProjectStatsPage.jsx";
-import PlaceholderPage from "./pages/PlaceholderPage.jsx";
+import NotificationsPage from "./pages/NotificationsPage.jsx";
+import { NotificationProvider } from "./context/NotificationContext.jsx";
 
 // Khách xem trang giới thiệu.
 // Người đã đăng nhập xem Dashboard.
@@ -43,51 +43,36 @@ export default function App() {
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
-          <Routes>
-            <Route path="/" element={<HomeRoute />} />
+          <NotificationProvider>
+            <Routes>
+              <Route path="/" element={<HomeRoute />} />
 
-            {/* Các trang dành cho khách. */}
-            <Route element={<GuestRoute />}>
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route
-                path="/forgot-password"
-                element={<ForgotPasswordPage />}
-              />
-            </Route>
-
-            {/* Trang đặt lại mật khẩu. */}
-            <Route
-              path="/reset-password"
-              element={<ResetPasswordPage />}
-            />
-
-            {/* Các trang yêu cầu đăng nhập. */}
-            <Route element={<ProtectedRoute />}>
-              <Route element={<AppLayout />}>
-                <Route path="/projects" element={<HomePage />} />
-
-                <Route
-                  path="/projects/:projectId"
-                  element={<ProjectStatsPage />}
-                />
-
-                <Route
-                  path="/notifications"
-                  element={
-                    <PlaceholderPage
-                      title="Thông báo"
-                      owner="Người 6"
-                    />
-                  }
-                />
-
-                <Route path="/profile" element={<ProfilePage />} />
+              {/* Các trang dành cho khách. */}
+              <Route element={<GuestRoute />}>
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               </Route>
-            </Route>
 
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
+              {/* Trang đặt lại mật khẩu. */}
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+              {/* Các trang yêu cầu đăng nhập. */}
+              <Route element={<ProtectedRoute />}>
+                <Route element={<AppLayout />}>
+                  <Route path="/projects" element={<HomePage />} />
+
+                  <Route path="/projects/:projectId" element={<ProjectStatsPage />} />
+
+                  <Route path="/notifications" element={<NotificationsPage />} />
+
+                  <Route path="/profile" element={<ProfilePage />} />
+                </Route>
+              </Route>
+
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </NotificationProvider>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>
