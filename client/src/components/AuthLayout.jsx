@@ -8,6 +8,24 @@ const FEATURES = [
   "Bình luận và nhận thông báo ngay trong nhóm",
 ];
 
+const WORKFLOW_STEPS = [
+  {
+    number: "01",
+    title: "Tạo dự án",
+    description: "Tổ chức công việc trong một không gian chung.",
+  },
+  {
+    number: "02",
+    title: "Phân công nhiệm vụ",
+    description: "Giao việc và phối hợp cùng các thành viên.",
+  },
+  {
+    number: "03",
+    title: "Theo dõi tiến độ",
+    description: "Cập nhật trạng thái và hoàn thành đúng hạn.",
+  },
+];
+
 // Khung chung cho các trang đăng nhập / đăng ký / quên mật khẩu:
 // bên trái là phần giới thiệu (ẩn trên điện thoại), bên phải là biểu mẫu.
 export default function AuthLayout({ title, subtitle, children, footer }) {
@@ -38,22 +56,40 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
           </ul>
 
           {/* Thẻ minh họa bảng công việc */}
-          <div className="mt-10 w-72 animate-float rounded-2xl bg-white/95 p-4 text-slate-800 shadow-2xl" aria-hidden="true">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-bold">Thiết kế trang đăng nhập</span>
-              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-600">Cao</span>
-            </div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
-              <div className="h-full w-3/4 rounded-full bg-gradient-to-r from-brand-400 to-brand-600" />
-            </div>
-            <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-              <span>3/4 công việc con</span>
-              <span>Hạn 27/11</span>
-            </div>
+
+          {/* Minh họa quy trình làm việc */}
+          <div className="mt-9 max-w-sm space-y-3" aria-hidden="true">
+            {WORKFLOW_STEPS.map((step, index) => (
+              <div
+                key={step.number}
+                className="group flex items-center gap-4 rounded-2xl border border-white/15 bg-white/10 p-4 shadow-lg backdrop-blur-md transition-all duration-300 hover:translate-x-2 hover:bg-white/20"
+                style={{
+                  animation: `fade-up 0.6s ease-out ${index * 0.15}s both`,
+                }}
+              >
+                {/* Số thứ tự */}
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-brand-700 shadow-md transition-transform duration-300 group-hover:scale-110">
+                  <span className="text-sm font-extrabold">{step.number}</span>
+                </div>
+
+                {/* Nội dung */}
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-bold text-white">{step.title}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-brand-100">{step.description}</p>
+                </div>
+
+                {/* Dấu hoàn thành */}
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15 text-brand-100">
+                  <CheckIcon className="h-4 w-4" />
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
-        <p className="relative text-sm text-brand-200">© {new Date().getFullYear()} {APP_NAME} · Đồ án môn Lập trình Web</p>
+        <p className="relative text-sm text-brand-200">
+          © {new Date().getFullYear()} {APP_NAME} · Đồ án môn Lập trình Web
+        </p>
       </aside>
 
       {/* Cột biểu mẫu */}
@@ -65,7 +101,9 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
           <div className="card p-7 sm:p-9">
             <div className="mb-7">
               <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">{title}</h1>
-              {subtitle && <p className="mt-1.5 text-sm leading-relaxed text-slate-500">{subtitle}</p>}
+              {subtitle && (
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-500">{subtitle}</p>
+              )}
             </div>
             {children}
           </div>

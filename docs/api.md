@@ -1,6 +1,6 @@
 # Đặc tả định dạng JSON API - TaskFlow
 
-> **Trạng thái triển khai:** Đã triển khai xác thực, quản lý hồ sơ, thống kê, quản lý dự án, quản lý thành viên, quản lý công việc, công việc con, Kanban, tìm kiếm, lọc, sắp xếp và phân trang. API tạo dự án, công việc và công việc con trả HTTP 201. Chức năng bình luận và thông báo đầy đủ đang được tiếp tục tích hợp.
+> **Trạng thái triển khai:** Đã triển khai xác thực, quản lý hồ sơ, thống kê, quản lý dự án, quản lý thành viên, quản lý công việc, công việc con, Kanban, tìm kiếm, lọc, sắp xếp và phân trang. API tạo dự án, công việc và công việc con trả HTTP 201. Đã triển khai chức năng bình luận và thông báo.
 - **Base URL:** `http://localhost:5000/api`
 - **Xác thực (Authentication):** Các API yêu cầu đăng nhập gửi kèm header:
   ```http
@@ -765,10 +765,10 @@ Cấu trúc lỗi:
 
 ---
 
-## 5. Thông báo (`Notification`)
+## 5. Bình luận và thông báo — Người 6
 - Loại thông báo (`type`):`"TASK_ASSIGNED"` | `"NEW_COMMENT"` | `"DUE_SOON"` | `"OVERDUE"`
 
-### Danh sách thông báo của người dùng (`GET /api/notifications`)
+### 5.1. Ví dụ đối tượng thông báo (`GET /api/notifications`)
 ```json
 [
   {
@@ -793,6 +793,56 @@ Cấu trúc lỗi:
   }
 ]
 ```
+### 5.2. API bình luận
+
+| Phương thức | Đường dẫn | Quyền | Mô tả |
+|---|---|---|---|
+| GET | `/api/tasks/:taskId/comments` | Thành viên dự án | Danh sách bình luận theo thời gian tăng dần |
+| POST | `/api/tasks/:taskId/comments` | Thành viên dự án | Tạo bình luận, trả 201 kèm comment |
+| PATCH | `/api/comments/:id` | Tác giả và là thành viên dự án | Chỉnh sửa bình luận |
+| DELETE | `/api/comments/:id` | Tác giả và là thành viên dự án | Xóa bình luận |
+
+**Quy định:**
+
+- Nội dung bình luận không được để trống và tối đa 2000 ký tự sau khi loại bỏ khoảng trắng ở hai đầu.
+- Hỗ trợ bình luận trên công việc chính và công việc con.
+- Hiển thị thông tin người gửi, thời gian gửi và thời gian chỉnh sửa.
+- LEADER không được sửa hoặc xóa bình luận của người khác.
+- Bình luận mới tạo thông báo cho trưởng nhóm, người được giao và những thành viên đã tham gia bình luận, ngoại trừ chính người gửi.
+
+### 5.3. API thông báo
+
+| Phương thức | Đường dẫn | Quyền | Mô tả |
+|---|---|---|---|
+| GET | `/api/notifications` | Người dùng đã đăng nhập | Danh sách thông báo của bản thân, mới nhất trước |
+| GET | `/api/notifications/unread-count` | Người dùng đã đăng nhập | Trả số thông báo chưa đọc |
+| PATCH | `/api/notifications/:id/read` | Chủ sở hữu thông báo | Đánh dấu một thông báo đã đọc |
+| PATCH | `/api/notifications/read-all` | Người dùng đã đăng nhập | Đánh dấu tất cả thông báo có thể truy cập là đã đọc |
+
+**Bộ lọc:**
+
+- `?unread=true`: Chỉ lấy thông báo chưa đọc.
+- `?unread=false`: Lấy tất cả thông báo.
+
+**Các loại thông báo:**
+
+| Loại | Ý nghĩa |
+|---|---|
+| `TASK_ASSIGNED` | Được giao công việc |
+| `NEW_COMMENT` | Có bình luận mới |
+| `DUE_SOON` | Công việc sẽ đến hạn trong vòng 48 giờ |
+| `OVERDUE` | Công việc đã quá hạn |
+
+**Cơ chế hoạt động:**
+
+- Backend kiểm tra thời hạn mỗi 60 giây.
+- Frontend cập nhật thông báo bằng polling mỗi 30 giây.
+- Không tạo thông báo thời hạn cho công việc đã hoàn thành hoặc chưa có người được giao.
+- Mỗi người nhận chỉ nhận một thông báo thời hạn cho mỗi loại trên cùng công việc.
+- Trạng thái đã đọc được lưu trong cơ sở dữ liệu.
+- Người dùng không được truy cập thông báo của người khác hoặc thông báo thuộc dự án mà mình không còn là thành viên.
+- Tất cả API yêu cầu JWT Bearer hợp lệ.
+
 
 ---
 
