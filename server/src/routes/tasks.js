@@ -1,4 +1,7 @@
-
+import {
+  buildTaskListQuery,
+  setPaginationHeaders,
+} from "../utils/taskQuery.js";
 import express from "express";
 import { prisma } from "../lib/prisma.js";
 import { memberUserSelect } from "../lib/user.js";
@@ -405,19 +408,75 @@ router.get(
   requireProjectMember,
   async (req, res, next) => {
     try {
-      const tasks = await prisma.task.findMany({
-        where: {
-          projectId: req.project.id,
-          parentId: null,
-        },
-        include: TASK_INCLUDE,
-        orderBy: [
-          { createdAt: "desc" },
-          { id: "desc" },
-        ],
-      });
+      const query = buildTaskListQuery(req.query);
 
-      res.json(tasks.map(formatTask));
+      if (query.error) {
+        return res.status(400).json({
+          error: query.error,
+        });
+      }
+
+      const finalWhere = {
+        AND: [
+          {
+            projectId: req.project.id,
+            parentId: null,
+          },
+          query.where,
+        ],
+      };
+
+      const findOptions = {
+        where: finalWhere,
+        include: TASK_INCLUDE,
+        orderBy: query.orderBy,
+      };
+
+      // Tương thích với frontend Người 4.
+      if (!query.paged) {
+        const tasks = await prisma.task.findMany(
+          findOptions
+        );
+
+        return res.json(tasks.map(formatTask));
+      }
+
+      // Phân trang cho frontend Người 5.
+      const [tasks, total] = await prisma.$transaction(
+        [
+          prisma.task.findMany({
+            ...findOptions,
+            skip: query.skip,
+            take: query.take,
+          }),
+
+          prisma.task.count({
+            where: finalWhere,
+          }),
+        ],
+        {
+          isolationLevel: "RepeatableRead",
+        }
+      );
+
+      const { page, limit } = query.pagination;
+
+      setPaginationHeaders(
+        res,
+        query.pagination,
+        total
+      );
+
+      return res.json({
+        items: tasks.map(formatTask),
+        total,
+        page,
+        limit,
+        totalPages: Math.max(
+          1,
+          Math.ceil(total / limit)
+        ),
+      });
     } catch (error) {
       handleTaskError(error, next);
     }
