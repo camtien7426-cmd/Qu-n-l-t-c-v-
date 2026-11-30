@@ -103,35 +103,46 @@ Dữ liệu đăng ký / đăng nhập:
 
 ---
 
+
 ## 3. Dự án (`Project` & `ProjectMember`)
-*Giá trị `role` trong dự án: `"LEADER"` | `"MEMBER"` (mỗi dự án chỉ có 1 `LEADER`).*
 
-### Danh sách dự án (`GET /api/projects`)
-```json
-[
-  {
-    "id": 1,
-    "name": "Ứng dụng quản lý tác vụ TaskFlow",
-    "description": "Đồ án môn Công nghệ phần mềm",
-    "deadline": "2026-12-15T23:59:59.000Z",
-    "role": "LEADER",
-    "memberCount": 4,
-    "taskCount": 12,
-    "createdAt": "2026-11-22T15:10:00.000Z",
-    "updatedAt": "2026-11-22T15:10:00.000Z"
-  }
-]
-```
+### 3.1. Quy định chung
 
-### Chi tiết dự án & danh sách thành viên (`GET /api/projects/:id`)
+- Tất cả API yêu cầu JWT qua header `Authorization: Bearer <token>`.
+- Người dùng chỉ được truy cập các dự án mà mình tham gia.
+- Vai trò trong dự án: `LEADER` (Trưởng nhóm) hoặc `MEMBER` (Thành viên).
+- Mỗi dự án có một trưởng nhóm theo quy tắc nghiệp vụ.
+- Người tạo dự án tự động trở thành `LEADER`.
+- Không sử dụng `x-user-id`, `userId` hoặc `leaderId` từ client để xác thực người thực hiện.
+- Thông tin người dùng trong danh sách thành viên chỉ gồm `id`, `name`, `email`, `avatarUrl`.
+
+### 3.2. Danh sách API
+
+| Phương thức | Đường dẫn | Quyền | Thành công | Mô tả |
+|---|---|---|---|---|
+| GET | `/api/projects` | Đã đăng nhập | 200 | Danh sách dự án đang tham gia |
+| GET | `/api/projects/:id` | Thành viên dự án | 200 | Chi tiết dự án và thành viên |
+| POST | `/api/projects` | Đã đăng nhập | 201 | Tạo dự án |
+| PUT | `/api/projects/:id` | LEADER | 200 | Cập nhật dự án |
+| DELETE | `/api/projects/:id` | LEADER | 200 | Xóa dự án |
+| POST | `/api/projects/:id/members` | LEADER | 201 | Thêm thành viên bằng email |
+| DELETE | `/api/projects/:id/members/:userId` | LEADER | 200 | Loại thành viên khỏi dự án |
+| PATCH | `/api/projects/:id/transfer-leader` | LEADER | 200 | Chuyển quyền trưởng nhóm |
+| DELETE | `/api/projects/:id/leave` | MEMBER | 200 | Rời khỏi dự án |
+
+### 3.3. Đối tượng Project
+
 ```json
 {
   "id": 1,
   "name": "Ứng dụng quản lý tác vụ TaskFlow",
   "description": "Đồ án môn Công nghệ phần mềm",
-  "deadline": "2026-12-15T23:59:59.000Z",
+  "deadline": "2026-12-15T16:59:59.999Z",
   "createdAt": "2026-11-22T15:10:00.000Z",
   "updatedAt": "2026-11-22T15:10:00.000Z",
+  "role": "LEADER",
+  "memberCount": 1,
+  "taskCount": 0,
   "members": [
     {
       "projectId": 1,
@@ -140,180 +151,268 @@ Dữ liệu đăng ký / đăng nhập:
       "joinedAt": "2026-11-22T15:10:00.000Z",
       "user": {
         "id": 1,
-        "name": "Nguyễn Thị Anh Thư",
-        "email": "anhthu@example.com",
-        "avatarUrl": null
-      }
-    },
-    {
-      "projectId": 1,
-      "userId": 2,
-      "role": "MEMBER",
-      "joinedAt": "2026-11-22T15:20:00.000Z",
-      "user": {
-        "id": 2,
-        "name": "Trần Văn B",
-        "email": "vanb@example.com",
+        "name": "Nguyễn Văn A",
+        "email": "vana@example.com",
         "avatarUrl": null
       }
     }
-  ]
+  ],
+  "_count": {
+    "tasks": 0,
+    "members": 1
+  }
 }
 ```
 
-### Tạo dự án mới (`POST /api/projects`)
-- Quyền hạn: Yêu cầu đăng nhập (`requireAuth`). Người tạo tự động trở thành `LEADER` của dự án.
-- Request Body:
-  ```json
-  {
-    "name": "Ứng dụng quản lý tác vụ TaskFlow",
-    "description": "Đồ án môn Công nghệ phần mềm",
-    "deadline": "2026-12-15T23:59:59.000Z"
-  }
-  ```
-  *(Trường `description` và `deadline` có thể bỏ trống hoặc truyền `null`).*
-- Response thành công (`201 Created`):
-  ```json
-  {
-    "message": "Tạo dự án thành công!",
-    "project": {
-      "id": 1,
-      "name": "Ứng dụng quản lý tác vụ TaskFlow",
-      "description": "Đồ án môn Công nghệ phần mềm",
-      "deadline": "2026-12-15T23:59:59.000Z",
-      "createdAt": "2026-11-22T15:10:00.000Z",
-      "updatedAt": "2026-11-22T15:10:00.000Z",
-      "members": [
-        {
-          "projectId": 1,
-          "userId": 1,
-          "role": "LEADER",
-          "joinedAt": "2026-11-22T15:10:00.000Z",
-          "user": {
-            "id": 1,
-            "name": "Nguyễn Thị Anh Thư",
-            "email": "anhthu@example.com",
-            "avatarUrl": null
-          }
-        }
-      ],
-      "_count": {
-        "tasks": 0
-      }
+- `role`: vai trò của người dùng hiện tại trong dự án.
+- `memberCount`: tổng số thành viên.
+- `taskCount`: tổng số công việc, bao gồm công việc con.
+- API thống kê `/api/stats` chỉ tính công việc chính.
+
+### 3.4. Danh sách dự án
+
+`GET /api/projects`
+
+- Chỉ trả về các dự án người dùng hiện tại tham gia.
+- Sắp xếp theo `createdAt` giảm dần.
+- Response: HTTP 200, mảng các đối tượng Project.
+- Nếu chưa tham gia dự án nào, trả về `[]`.
+
+### 3.5. Chi tiết dự án
+
+`GET /api/projects/:id`
+
+- Quyền: LEADER hoặc MEMBER của dự án.
+- Response: HTTP 200, đối tượng Project.
+- Thành viên được sắp xếp theo thời gian tham gia tăng dần.
+- Trả về 403 nếu không phải thành viên.
+- Trả về 404 nếu dự án không tồn tại.
+
+### 3.6. Tạo dự án
+
+`POST /api/projects`
+
+Request:
+
+```json
+{
+  "name": "Ứng dụng quản lý tác vụ TaskFlow",
+  "description": "Đồ án môn Công nghệ phần mềm",
+  "deadline": "2026-12-15"
+}
+```
+
+Quy tắc kiểm tra:
+
+- `name`: chuỗi bắt buộc, không được để trống, tối đa 200 ký tự sau khi loại bỏ khoảng trắng hai đầu.
+- `description`: chuỗi hoặc null, không bắt buộc.
+- `deadline`: ngày hợp lệ theo định dạng `YYYY-MM-DD`, không bắt buộc.
+- `deadline` có thể là null hoặc chuỗi rỗng nếu không đặt thời hạn.
+- Thời hạn được lưu tại 23:59:59.999 theo giờ Việt Nam (UTC+7).
+- Ví dụ: `2026-12-15` được trả về dưới dạng `2026-12-15T16:59:59.999Z`.
+- Người tạo được xác định từ JWT.
+
+Response: HTTP 201, gồm `message` và `project` (đối tượng Project).
+
+Thông báo: `Tạo dự án thành công!`
+
+### 3.7. Cập nhật dự án
+
+`PUT /api/projects/:id`
+
+Quyền: LEADER.
+
+Request:
+
+```json
+{
+  "name": "Tên dự án đã cập nhật",
+  "description": "Mô tả mới",
+  "deadline": "2026-12-20"
+}
+```
+
+- Chỉ cần gửi các trường muốn thay đổi.
+- Quy tắc kiểm tra dữ liệu giống API tạo dự án.
+- Truyền `deadline: null` hoặc chuỗi rỗng để xóa thời hạn.
+- Truyền `description: null` hoặc chuỗi rỗng để xóa mô tả.
+- Trường không được gửi sẽ giữ nguyên.
+- Nếu không có trường hợp lệ cần cập nhật, trả về 400.
+
+Response: HTTP 200, gồm `message` và `project` (đối tượng Project).
+
+Thông báo: `Cập nhật dự án thành công!`
+
+### 3.8. Xóa dự án
+
+`DELETE /api/projects/:id`
+
+Quyền: LEADER.
+
+- Giao diện phải hiển thị hộp thoại xác nhận trước khi xóa.
+- Xóa dự án và dữ liệu phụ thuộc theo quan hệ cascade trong database.
+- Không xóa tài khoản người dùng.
+- Không thể hoàn tác.
+
+Response: HTTP 200.
+
+```json
+{
+  "message": "Đã xóa dự án!"
+}
+```
+
+### 3.9. Thêm thành viên
+
+`POST /api/projects/:id/members`
+
+Quyền: LEADER.
+
+Request:
+
+```json
+{
+  "email": "vanb@example.com"
+}
+```
+
+- Email phải là chuỗi có định dạng hợp lệ.
+- Email được loại bỏ khoảng trắng hai đầu và chuyển thành chữ thường.
+- Người dùng phải có tài khoản trong hệ thống.
+- Thành viên mới có vai trò MEMBER.
+- Không cho phép thêm trùng thành viên.
+
+Response: HTTP 201.
+
+```json
+{
+  "message": "Thêm thành viên thành công!",
+  "member": {
+    "projectId": 1,
+    "userId": 2,
+    "role": "MEMBER",
+    "joinedAt": "2026-11-23T13:30:00.000Z",
+    "user": {
+      "id": 2,
+      "name": "Trần Văn B",
+      "email": "vanb@example.com",
+      "avatarUrl": null
     }
   }
-  ```
+}
+```
 
-### Cập nhật thông tin dự án (`PUT /api/projects/:id`)
-- Quyền hạn: Yêu cầu đăng nhập (`requireAuth`), là thành viên dự án (`requireProjectMember`) và phải là Trưởng nhóm (`requireLeader`).
-- Request Body (truyền các trường cần sửa; truyền `deadline: null` nếu muốn xóa thời hạn):
-  ```json
-  {
-    "name": "Tên dự án đã cập nhật",
-    "description": "Mô tả mới",
-    "deadline": "2026-12-20T23:59:59.000Z"
-  }
-  ```
-- Response thành công (`200 OK`):
-  ```json
-  {
-    "message": "Cập nhật dự án thành công!",
-    "project": {
-      "id": 1,
-      "name": "Tên dự án đã cập nhật",
-      "description": "Mô tả mới",
-      "deadline": "2026-12-20T23:59:59.000Z",
-      "createdAt": "2026-11-22T15:10:00.000Z",
-      "updatedAt": "2026-11-23T00:15:00.000Z",
-      "members": [...],
-      "_count": {
-        "tasks": 0
-      }
-    }
-  }
-  ```
+- 400: Email không hợp lệ.
+- 404: Không tìm thấy người dùng.
+- 409: Người dùng đã là thành viên dự án.
 
-### Thêm thành viên vào dự án (`POST /api/projects/:id/members`)
-- Quyền hạn: Yêu cầu đăng nhập (`requireAuth`), là thành viên dự án (`requireProjectMember`) và phải là Trưởng nhóm (`requireLeader`).
-- Request Body:
-  ```json
-  {
-    "email": "vanb@example.com"
-  }
-  ```
-- Response thành công (`201 Created`):
-  ```json
-  {
-    "message": "Thêm thành viên thành công!",
-    "member": {
-      "projectId": 1,
-      "userId": 2,
-      "role": "MEMBER",
-      "joinedAt": "2026-11-23T13:30:00.000Z",
-      "user": {
-        "id": 2,
-        "name": "Trần Văn B",
-        "email": "vanb@example.com",
-        "avatarUrl": null
-      }
-    }
-  }
-  ```
-- Mã lỗi:
-  - `400`: `{"error": "Email thành viên không được để trống!"}`
-  - `401`: `{"error": "Vui lòng đăng nhập để tiếp tục!"}`
-  - `403`: `{"error": "Chỉ trưởng nhóm (LEADER) mới có quyền thực hiện thao tác này!"}`
-  - `404`: `{"error": "Không tìm thấy người dùng với email này!"}` hoặc `{"error": "Không tìm thấy dự án!"}`
-  - `409`: `{"error": "Người dùng này đã là thành viên của dự án!"}`
+### 3.10. Xóa thành viên
 
-### Xóa thành viên khỏi dự án (`DELETE /api/projects/:id/members/:userId`)
-- Quyền hạn: Yêu cầu đăng nhập (`requireAuth`), là thành viên dự án (`requireProjectMember`) và phải là Trưởng nhóm (`requireLeader`).
-- Response thành công (`200 OK`):
-  ```json
-  {
-    "message": "Đã loại thành viên khỏi dự án!"
-  }
-  ```
-- Mã lỗi:
-  - `400`: `{"error": "Không thể xóa trưởng nhóm khỏi dự án!"}`
-  - `401`: `{"error": "Vui lòng đăng nhập để tiếp tục!"}`
-  - `403`: `{"error": "Chỉ trưởng nhóm (LEADER) mới có quyền thực hiện thao tác này!"}`
-  - `404`: `{"error": "Thành viên không thuộc dự án này!"}` hoặc `{"error": "Không tìm thấy dự án!"}`
+`DELETE /api/projects/:id/members/:userId`
 
-### Chuyển quyền trưởng nhóm (`PATCH /api/projects/:id/transfer-leader`)
-- Quyền hạn: Yêu cầu đăng nhập (`requireAuth`), là thành viên dự án (`requireProjectMember`) và phải là Trưởng nhóm (`requireLeader`).
-- Request Body:
-  ```json
-  {
-    "newLeaderId": 2
-  }
-  ```
-- Response thành công (`200 OK`):
-  ```json
-  {
-    "message": "Đã chuyển quyền trưởng nhóm cho Trần Văn B!"
-  }
-  ```
-- Mã lỗi:
-  - `400`: `{"error": "Vui lòng chọn thành viên nhận quyền hợp lệ!"}` hoặc `{"error": "Bạn đã là trưởng nhóm của dự án này!"}`
-  - `401`: `{"error": "Vui lòng đăng nhập để tiếp tục!"}`
-  - `403`: `{"error": "Chỉ trưởng nhóm (LEADER) mới có quyền thực hiện thao tác này!"}`
-  - `404`: `{"error": "Người được chuyển quyền phải là thành viên của dự án!"}`
+Quyền: LEADER.
 
-### Rời khỏi dự án (`DELETE /api/projects/:id/leave`)
-- Quyền hạn: Yêu cầu đăng nhập (`requireAuth`) và là thành viên dự án (`requireProjectMember`). Trưởng nhóm (`LEADER`) không được rời dự án khi chưa chuyển quyền.
-- Response thành công (`200 OK`):
-  ```json
-  {
-    "message": "Bạn đã rời khỏi dự án!"
-  }
-  ```
-- Mã lỗi:
-  - `400`: `{"error": "Trưởng nhóm không thể rời dự án khi chưa chuyển quyền cho thành viên khác!"}`
-  - `401`: `{"error": "Vui lòng đăng nhập để tiếp tục!"}`
-  - `403`: `{"error": "Bạn không phải là thành viên của dự án này!"}`
+- ID thành viên phải là số nguyên dương hợp lệ.
+- Không được xóa trưởng nhóm.
+- Chỉ xóa quan hệ thành viên trong dự án hiện tại.
+- Các công việc chính và công việc con được giao cho thành viên bị loại sẽ có `assigneeId = null`.
+- Không xóa công việc, bình luận hoặc tài khoản người dùng.
+- Thao tác loại thành viên và bỏ giao việc được thực hiện trong cùng transaction.
+
+Response: HTTP 200.
+
+```json
+{
+  "message": "Đã loại thành viên khỏi dự án!"
+}
+```
+
+- 400: ID không hợp lệ hoặc cố gắng xóa trưởng nhóm.
+- 404: Thành viên không thuộc dự án.
+- 409: Tư cách thành viên đã thay đổi trong lúc xử lý.
+
+### 3.11. Chuyển quyền trưởng nhóm
+
+`PATCH /api/projects/:id/transfer-leader`
+
+Quyền: LEADER.
+
+Request:
+
+```json
+{
+  "newLeaderId": 2
+}
+```
+
+- `newLeaderId` phải là số nguyên dương, không phải chuỗi.
+- Người nhận quyền phải là thành viên của dự án.
+- Không được chuyển quyền cho chính mình.
+- Trưởng nhóm cũ trở thành MEMBER.
+- Thành viên nhận quyền trở thành LEADER.
+- Hai thay đổi vai trò được thực hiện trong cùng transaction.
+- Nếu một thao tác thất bại, transaction được rollback.
+
+Response: HTTP 200.
+
+```json
+{
+  "message": "Đã chuyển quyền trưởng nhóm cho Trần Văn B!"
+}
+```
+
+- 400: ID không hợp lệ hoặc chuyển quyền cho chính mình.
+- 403: Người thực hiện không còn quyền trưởng nhóm.
+- 404: Người nhận quyền không thuộc dự án.
+- 409: Thành viên nhận quyền không còn hợp lệ.
+
+### 3.12. Rời khỏi dự án
+
+`DELETE /api/projects/:id/leave`
+
+Quyền: MEMBER.
+
+- LEADER phải chuyển quyền trước khi rời dự án.
+- Xóa quan hệ thành viên của người dùng hiện tại.
+- Bỏ giao các công việc của người dùng trong dự án hiện tại bằng cách đặt `assigneeId = null`.
+- Không xóa công việc hoặc tài khoản người dùng.
+- Xóa quan hệ thành viên và bỏ giao việc trong cùng transaction.
+- Sau khi rời, người dùng không còn quyền truy cập dự án.
+
+Response: HTTP 200.
+
+```json
+{
+  "message": "Bạn đã rời khỏi dự án!"
+}
+```
+
+- 400: Trưởng nhóm chưa chuyển quyền.
+- 403: Người dùng không thuộc dự án.
+- 409: Vai trò hoặc tư cách thành viên đã thay đổi.
+
+### 3.13. Mã lỗi chung
+
+Tất cả lỗi API sử dụng cấu trúc:
+
+```json
+{
+  "error": "Nội dung lỗi bằng tiếng Việt"
+}
+```
+
+| HTTP | Ý nghĩa |
+|---|---|
+| 400 | Dữ liệu không hợp lệ hoặc vi phạm quy tắc nghiệp vụ |
+| 401 | Chưa đăng nhập, JWT không hợp lệ hoặc hết hạn |
+| 403 | Không có quyền thực hiện thao tác |
+| 404 | Không tìm thấy tài nguyên |
+| 409 | Dữ liệu trùng hoặc xung đột trạng thái |
+| 500 | Lỗi xử lý phía máy chủ |
 
 ---
+
+
 
 ## 4. Công việc (`Task`)
 - Trạng thái (`status`): `"TODO"` | `"IN_PROGRESS"` | `"DONE"`
